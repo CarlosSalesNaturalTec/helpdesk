@@ -5,6 +5,10 @@
 > Observações da equipe aplicadas: 2.3.2 segue o papel timbrado do próprio relatório; 2.3.3 usa a
 > Z-API para o WhatsApp; 2.4.1 entra só como listagem de sugestões para aprovação
 > (ver `proposta-logomarca.md`).
+>
+> Para enviar ao cliente: `questionario-decisoes-cliente.md` (decisões da §3, em linguagem não
+> técnica) e `proposta-logomarca.md`. Referência do timbrado extraído do PDF:
+> `timbrado-referencia.jpg`.
 
 ## 1. Veredito geral
 
@@ -125,6 +129,12 @@ veria o próprio chamado**.
 Proposta: uma aba "Meus chamados" para todos os perfis (`solicitanteId = eu`) e acesso ao detalhe
 quando o usuário é o solicitante do chamado, com fechamento e avaliação valendo para ele. Isso
 mexe em `rbac.ts`, que é o centro do isolamento, e pede uma revisão cuidadosa.
+
+Hoje o fechamento com avaliação depende do **papel**, não da autoria:
+`DetalhesChamado.tsx` usa `canClose = isSolicitante && ticket.solicitanteId === user.id`. A rota
+`PATCH /:id/close` já checa só a autoria, então basta alinhar a tela à regra "quem abriu fecha". As notificações ao
+solicitante (RESOLVIDO, PENDENTE) também precisam chegar a quem abriu, mesmo quando não tem o
+papel de Solicitante.
 
 ### MEL-07: Função/Cargo
 
