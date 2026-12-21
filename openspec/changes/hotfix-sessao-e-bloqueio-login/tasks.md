@@ -2,7 +2,7 @@
 
 ## 1. Bloqueio por tentativas (BUG-02)
 
-- [ ] 1.1 Adicionar `User.lastFailedLoginAt DateTime?` ao `prisma/schema.prisma` e gerar a migration aditiva; verificar com `npx prisma migrate dev` aplicando sem erro e com `npx prisma generate`
+- [x] 1.1 Adicionar `User.lastFailedLoginAt DateTime?` ao `prisma/schema.prisma` e gerar a migration aditiva; verificar com `npx prisma migrate dev` aplicando sem erro e com `npx prisma generate`
 - [ ] 1.2 Reescrever a contagem em `backend/src/routes/auth.ts` conforme D1/D3: janela de 15 min, bloqueio de 5 min, `tentativasRestantes` no 401 e `code: 'LOGIN_LOCKED'` no 429. Verificar com um script `tsx` de fumaça (no padrão de `backend/src/test-*.ts`) que cobre os cenários "Falhas antigas não se acumulam", "Bloqueio após 5 falhas" e "Bloqueio expira"
 - [ ] 1.3 Implementar o contador em memória para e-mails inexistentes e o `bcrypt.compare` contra um hash fixo (D2); verificar no mesmo script que um e-mail inexistente recebe a mesma sequência de respostas que um cadastrado
 - [ ] 1.4 Zerar `lastFailedLoginAt` também em `PATCH /api/usuarios/:id/activate`; verificar pelo script que a reativação zera a contagem

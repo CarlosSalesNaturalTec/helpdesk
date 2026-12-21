@@ -16,7 +16,8 @@ tentativas restam antes do bloqueio.
 As respostas — mensagem, contagem de tentativas restantes e bloqueio — NÃO DEVEM permitir
 distinguir um e-mail cadastrado de um inexistente.
 
-Um login bem-sucedido, o desbloqueio manual e a reativação do usuário SHALL zerar a contagem.
+Um login bem-sucedido, o desbloqueio manual e a reativação do usuário SHALL zerar a contagem. O fim
+do bloqueio também reinicia a contagem: a primeira falha depois dele conta como a 1ª.
 
 #### Scenario: Falhas antigas não se acumulam
 - **WHEN** um usuário erra a senha 4 vezes ao longo de um dia, com mais de 15 minutos entre cada erro, e erra mais uma vez
@@ -37,6 +38,10 @@ Um login bem-sucedido, o desbloqueio manual e a reativação do usuário SHALL z
 #### Scenario: Bloqueio expira
 - **WHEN** o período de 5 minutos de bloqueio expira e o usuário informa a senha correta
 - **THEN** o sistema permite o login normalmente e zera a contagem de tentativas
+
+#### Scenario: Nova falha depois do bloqueio expirar
+- **WHEN** o bloqueio de 5 minutos expira e o usuário erra a senha mais uma vez
+- **THEN** o sistema responde 401 informando que restam 4 tentativas, sem novo bloqueio imediato
 
 #### Scenario: E-mail inexistente é indistinguível
 - **WHEN** alguém tenta 5 vezes, em menos de 15 minutos, um e-mail que não está cadastrado
