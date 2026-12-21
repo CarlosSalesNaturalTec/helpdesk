@@ -12,30 +12,38 @@
 
 ## 1. Veredito geral
 
-Todos os itens são viáveis na arquitetura atual. Nenhum exige trocar de stack. Três itens pedem
-uma **decisão do cliente** antes de começar (MEL-01, MEL-04, MEL-12/SMS). Um quarto (MEL-05)
-traz um **risco de LGPD** que já existe hoje e que esta leva agrava.
+Todos os itens são viáveis na arquitetura atual. Nenhum exige trocar de stack. O cliente
+respondeu ao questionário de decisões e à proposta de logomarca em 21/12/2026 (§3), e nenhuma
+decisão bloqueia mais o início das etapas. O que segue pendente:
+
+- a contratação da instância Z-API com número dedicado (MEL-12);
+- o arquivo original do timbrado (MEL-11), que tem plano B;
+- o nome exibido na logomarca (MEL-13, ver §3).
+
+O cliente optou por **manter os anexos públicos**. O risco de LGPD do MEL-05 foi informado e
+aceito, e fica registrado.
 
 | Cód. | Item | Viável? | Esforço | Risco | Bloqueio |
 |---|---|---|---|---|---|
 | BUG-01 | Loop "Carregando" no 1º login | ✅ causa achada | P (0,5 d) | baixo | — |
-| BUG-02 | Bloqueio indevido de login (15 min) | ✅ causa achada | P (1 d) | baixo | parâmetros (§3) |
-| MEL-01 | Tirar a urgência do Solicitante | ✅ | P (1,5 d) | baixo | valor padrão (§3) |
+| BUG-02 | Bloqueio indevido de login (15 min) | ✅ causa achada | P (1 d) | baixo | — |
+| MEL-01 | Tirar a urgência do Solicitante | ✅ | P (1,5 d) | baixo | — |
 | MEL-02 | Vários anexos na abertura | ✅ | M (3 d) | médio (migração) | — |
 | MEL-03 | Data/hora de resolução editável | ✅ | P (1,5 d) | médio (afeta TMR) | — |
-| MEL-04 | Reatribuir para outro setor/unidade | ✅ | M (3 d) | **alto** (isolamento) | regras (§3) |
-| MEL-05 | Anexo de comprovação na conclusão | ✅ | P (1,5 d) | **LGPD** | depende do MEL-02 |
+| MEL-04 | Reatribuir para outro setor/unidade | ✅ | M (3 d) | **alto** (isolamento) | — |
+| MEL-05 | Anexo de comprovação na conclusão | ✅ | P (1,5 d) | LGPD (aceito pelo cliente) | depende do MEL-02 |
 | MEL-06 | Gestor/Diretor/Técnico abrem chamado | ✅ | P (1,5 d) | médio (escopo) | — |
-| MEL-07 | Função/Cargo no usuário | ✅ | P (1,5 d) | baixo | — |
+| MEL-07 | Função/Cargo no usuário (texto livre) | ✅ | P (1 d) | baixo | — |
 | MEL-08 | Cadastro de Locais | ✅ | M (3 d) | médio (migração) | — |
 | MEL-09 | Busca e filtros em Usuários | ✅ | P (1 d) | baixo | MEL-07 (filtro Função) |
 | MEL-10 | Dashboard de causa-raiz | ✅ | G (4 d) | baixo | MEL-07, MEL-08 |
-| MEL-11 | Papel timbrado no PDF | ✅ | P (1,5 d) | baixo | arquivo em alta (§3) |
-| MEL-12 | Alertas por e-mail / WhatsApp / SMS | ✅ e-mail e WhatsApp · ⚠️ SMS | G (4 d) | médio (Z-API) | contrato Z-API; SMS (§3) |
-| MEL-13 | Redesign da logo | ➖ só proposta | P (0,5 d) | — | aprovação do cliente |
+| MEL-11 | Papel timbrado no PDF | ✅ | P (1,5 d) | baixo | original em alta (plano B: imagem atual) |
+| MEL-12 | Alertas por e-mail / WhatsApp (SMS fora) | ✅ | G (4 d) | médio (Z-API) | contrato Z-API + número |
+| MEL-13 | Redesign da logo | ➖ proposta aprovada (B + D) | P (0,5 d) | — | nome exibido (§3) |
 
-**Total estimado:** ~32 dias úteis de desenvolvimento (inclui manual do usuário e verificação de
-cada mudança), mais homologação do cliente. Cerca de 7 semanas com uma pessoa.
+**Total estimado:** ~30 dias úteis de desenvolvimento (inclui manual do usuário e verificação de
+cada mudança), mais homologação do cliente. Cerca de 6 a 7 semanas com uma pessoa. A arte da
+logomarca não entra nessa conta.
 
 ## 2. Análise item a item
 
@@ -65,7 +73,7 @@ bloqueada por 15 minutos. Isso explica as "pouquíssimas tentativas". Há mais d
 2. Durante o bloqueio, **nem a senha correta entra**, porque a checagem de `lockedUntil` vem antes
    da checagem da senha.
 
-**Proposta:** contar só as falhas de uma janela deslizante (por exemplo, 15 min), mostrar as
+**Proposta (aprovada pelo cliente: 5 falhas em 15 min ⇒ bloqueio de 5 min):** contar só as falhas de uma janela deslizante (por exemplo, 15 min), mostrar as
 tentativas restantes, reduzir o bloqueio e dar ao Admin, ao Gestor e ao Diretor um botão
 "Desbloquear" na tela de Usuários. A proteção contra força bruta continua.
 
@@ -77,8 +85,9 @@ para alterar a urgência depois da abertura**, então a triagem precisa de um
 para isso. A urgência continua visível para quem abre chamados como Técnico, Gestor ou Diretor
 (MEL-06).
 
-Falta decidir o valor inicial (§3). A recomendação é deixar a coluna anulável e exibir
-"A classificar", com o filtro e o relatório tratando o vazio.
+Decisão do cliente (§3): o chamado nasce **"A classificar"**, com a coluna anulável e o filtro
+e o relatório tratando o vazio. Reclassificam o técnico responsável, o Gestor, o Diretor e o
+Admin.
 
 ### MEL-02 e MEL-05: vários anexos e comprovação na conclusão
 
@@ -91,11 +100,12 @@ entram juntos.
   "Resolver" e a exibição em uma seção "Comprovação" no detalhe do chamado.
 - Limites sugeridos: 5 MB por arquivo e até 5 arquivos por envio.
 
-> ⚠️ **Risco LGPD (já existe hoje, e o MEL-05 o agrava).** Os objetos no GCS são **públicos**:
+> ⚠️ **Risco LGPD (já existe hoje, e o MEL-05 o agrava). Decisão do cliente em 21/12/2026:
+> manter como está. Risco informado e aceito; a URL assinada sai do escopo.** Os objetos no GCS são **públicos**:
 > quem tiver a URL baixa o arquivo, sem login. Numa UPA, fotos de reparo e ordens de serviço
 > assinadas podem expor pessoas e dados de pacientes. A recomendação é tornar o bucket privado e
 > servir os anexos por **URL assinada de curta duração**, gerada depois da checagem de escopo.
-> Isso pode ser feito nesta mesma etapa, por ~1 dia a mais.
+> Isso poderia ser feito nesta mesma etapa, por ~1 dia a mais.
 
 ### MEL-03: data/hora real de resolução
 
@@ -115,7 +125,10 @@ vê-lo e a origem deixa de ver. Isso atende ao isolamento sem exceções no RBAC
 pertence ao setor, então a transferência exige escolher um Tipo de Problema do setor de destino.
 O chamado volta para a fila (ABERTO, sem técnico) ou vai direto a um técnico do destino.
 
-As regras de quem pode transferir e para onde ficam para o cliente (§3). O histórico
+Regras decididas pelo cliente (§3): transferem o **Gestor, o Diretor, o Admin e também o
+Técnico**, para **qualquer setor e qualquer unidade**. O chamado entra na **fila do destino**
+(ABERTO, sem técnico). Ao transferir, o Técnico perde a visibilidade do chamado, como qualquer
+pessoa da origem; a tela deve avisar isso antes de confirmar. O histórico
 `REATRIBUICAO` passa a registrar de/para unidade e setor. Os testes de isolamento precisam cobrir
 esse caso.
 
@@ -132,15 +145,22 @@ mexe em `rbac.ts`, que é o centro do isolamento, e pede uma revisão cuidadosa.
 
 Hoje o fechamento com avaliação depende do **papel**, não da autoria:
 `DetalhesChamado.tsx` usa `canClose = isSolicitante && ticket.solicitanteId === user.id`. A rota
-`PATCH /:id/close` já checa só a autoria, então basta alinhar a tela à regra "quem abriu fecha". As notificações ao
-solicitante (RESOLVIDO, PENDENTE) também precisam chegar a quem abriu, mesmo quando não tem o
+`PATCH /:id/close` já checa só a autoria, então basta alinhar a tela à regra "quem abriu fecha".
+As notificações ao solicitante (RESOLVIDO, PENDENTE) também precisam chegar a quem abriu, mesmo quando não tem o
 papel de Solicitante.
 
 ### MEL-07: Função/Cargo
 
-Recomendação: um **cadastro gerenciável** de funções (tabela `Funcao`, CRUD do Admin) em vez de
-texto livre. Texto livre fragmenta as métricas do MEL-10 ("Enfermeiro", "enfermeira", "Enf.").
-O campo é opcional no usuário e começa com a lista citada pelo cliente.
+Decisão do cliente (§3): **cargo digitado livremente** no cadastro do usuário (`User.cargo`,
+opcional, até 60 caracteres). Para conter a fragmentação nas métricas do MEL-10 ("Enfermeiro",
+"enfermeiro ", "Enf."), aplicar o mesmo padrão já usado em Locais:
+
+- normalizar espaços;
+- reaproveitar a grafia já cadastrada quando o valor bate sem diferença de maiúsculas;
+- sugerir os cargos existentes num `<datalist>`.
+
+O padrão vem de `normalizeLocal()` e `resolveLocal()` em `lib/local.ts`. O esforço cai de 1,5 para
+1 dia.
 
 ### MEL-08: cadastro de Locais
 
@@ -152,8 +172,9 @@ Admin, Gestor e Diretor no escopo de cada um. A abertura passa a usar um select 
   `localId` e mantém o texto como cópia histórica.
 - `buildTicketTitulo()` e `PATCH /:id/local` continuam sendo a fonte única da regra do título.
 
-Falta decidir se o Solicitante ainda pode digitar um local fora da lista (recomendação: não; usar
-um item "Outro" com descrição).
+Decisões do cliente (§3): um local fora da lista entra como **"Outro" + descrição**, que a gestão
+pode depois incluir no cadastro. O cadastro é mantido pelo **Admin, pelo Diretor e pelo Gestor**
+da unidade.
 
 ### MEL-09: busca e filtros em Usuários
 
@@ -169,8 +190,8 @@ Três visões novas, reaproveitando `resolveReportScope()` (escopo único entre 
 - (b) ranking de Solicitantes e de Funções;
 - (c) matriz Local × Tipo de Problema (mapa de calor).
 
-Depende do MEL-07 e do MEL-08 para ter dados limpos, por isso entra depois deles. Falta decidir
-se as visões também entram no PDF; a recomendação é entrar numa segunda etapa.
+Depende do MEL-07 e do MEL-08 para ter dados limpos, por isso entra depois deles. Decisão do
+cliente (§3): **só na tela** nesta leva; o PDF fica para uma segunda etapa.
 
 ### MEL-11: papel timbrado no PDF
 
@@ -188,24 +209,29 @@ Para manter a regra de "um deploy por cliente" (Branding), o timbrado deve ser u
 configurável por deploy** (por exemplo, `LETTERHEAD_PATH`), com fallback para o layout atual
 quando não houver arquivo.
 
-⚠️ A imagem tem só ~128 ppi e fica levemente borrada na impressão. Vale pedir ao cliente o
-arquivo original em alta resolução (PDF/PNG ≥ 300 ppi).
+⚠️ A imagem tem só ~128 ppi e fica levemente borrada na impressão. O cliente está buscando o
+original em alta resolução. Se não chegar a tempo, usamos `timbrado-referencia.jpg`; trocar o
+arquivo depois não exige mudar código.
+
+Decisão do cliente sobre a logomarca (§3, item 4.4): **o PDF leva só o timbrado do Instituto**.
+Hoje o cabeçalho do relatório desenha a logo do sistema (`LOGO_PRINT_PATH` em `reports.ts`); com
+o timbrado configurado, essa logo sai.
 
 ### MEL-12: notificações externas (e-mail, WhatsApp via Z-API, SMS)
 
 - **E-mail:** a infraestrutura já existe (SendGrid, fail-soft com timeout de 3 s). Falta um evento
-  **"novo chamado aberto"**. Hoje só a atribuição notifica o técnico. Os destinatários são os
-  Técnicos e Gestores ativos da unidade + setor do chamado.
+  **"novo chamado aberto"**. Hoje só a atribuição notifica o técnico. Os destinatários são
+  **todos os Técnicos ativos** da unidade + setor do chamado (decisão do cliente; o Gestor não
+  entra, a menos que o cliente peça).
 - **WhatsApp (Z-API):** um novo `WhatsAppService` no mesmo padrão do `EmailService` (mock quando
   não está configurado, timeout, nunca derruba a operação do chamado). Envio por REST
   (`POST https://api.z-api.io/instances/{instância}/token/{token}/send-text`, cabeçalho
   `Client-Token`). Credenciais no Secret Manager. Usa o `User.telefone`, que já existe com
   máscara, normalizado para `55DDDNÚMERO`.
-  - Sugestão: preferência por usuário (opt-in de WhatsApp) e um envio fire-and-forget fora da
-    transação, para não atrasar a abertura do chamado.
-- **SMS:** ⚠️ **a Z-API não envia SMS.** SMS exige outro provedor (por exemplo, Zenvia ou
-  Twilio), com outro contrato e custo por mensagem. Recomendação: entregar e-mail + WhatsApp
-  agora e tratar SMS como item separado, se o cliente ainda quiser.
+  - Cada usuário pode **desligar** os próprios avisos de WhatsApp (decisão do cliente), com o
+    campo `User.avisosWhatsApp`, padrão ligado.
+  - O envio é fire-and-forget, fora da transação, para não atrasar a abertura do chamado.
+- **SMS:** **fora do escopo** (decisão do cliente). A Z-API não envia SMS.
 
 **Riscos da Z-API:** a integração depende de um número de WhatsApp conectado por QR Code (não é a
 API oficial da Meta). Há risco de desconexão ou de bloqueio do número em caso de volume. Os
@@ -217,27 +243,54 @@ cuidados:
 
 ### MEL-13: redesign da logo
 
-Fora do escopo de implementação nesta leva. A entrega é a listagem de sugestões em
-`proposta-logomarca.md`, para aprovação do cliente.
+A proposta em `proposta-logomarca.md` foi aprovada (§3). O caminho visual combina as opções
+**B + D**: um símbolo de atendimento (balão de conversa + ✓) desenhado com as curvas e as cores
+da marca SETES. Não há manual de marca, então as cores saem do papel timbrado (azul-petróleo,
+azul-claro e verde). Quem aprova a arte é a **T.I.**
 
-## 3. Decisões pendentes com o cliente
+Próximo passo: 2 a 3 esboços → 1 rodada de ajustes → aplicação no sistema. A troca dos arquivos
+em `frontend/src/assets/brand/` é pequena (~0,5 d). **A criação da arte não está estimada aqui**:
+definir quem a produz.
 
-Enviar junto com o cronograma. Os itens marcados com ★ bloqueiam o início da sua etapa.
+## 3. Decisões do cliente (respostas de 21/12/2026)
 
-1. ★ **BUG-02:** confirmar os parâmetros (sugestão: 5 falhas em 15 min ⇒ bloqueio de 5 min,
-   com aviso das tentativas restantes e desbloqueio manual pela gestão).
-2. ★ **MEL-01:** o chamado do Solicitante nasce "A classificar" (recomendado) ou com "Média"?
-   Quem pode reclassificar: o Técnico atribuído, o Gestor, o Diretor e o Admin?
-3. ★ **MEL-04:** quem pode transferir (só Gestor, Diretor e Admin, ou também o Técnico)? A
-   transferência para outra unidade fica liberada para qualquer unidade ou só para uma lista de
-   "parcerias"? O chamado transferido volta para a fila do destino ou vai direto para um técnico?
-4. **MEL-05/anexos:** aprovar a mudança para anexos privados com link temporário (LGPD).
-5. **MEL-08:** o Solicitante pode informar um local fora do cadastro ("Outro")?
-6. **MEL-10:** as novas visões também entram no PDF?
-7. **MEL-11:** enviar o timbrado em alta resolução.
-8. ★ **MEL-12:** contratar a instância Z-API com número dedicado. Confirmar que **SMS sai desta
-   leva**, ou aprovar um provedor de SMS à parte. Quem recebe o aviso de "novo chamado": todos
-   os técnicos do setor ou só o Gestor?
+Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
+
+| # | Tema | Decisão |
+|---|---|---|
+| 1 | BUG-02 | Aprovado: 5 falhas em 15 min ⇒ bloqueio de 5 min, aviso das tentativas restantes e botão "Desbloquear" (Gestor, Diretor, Admin). |
+| 2 | MEL-01 | Aprovado: o chamado nasce "A classificar". Reclassificam o técnico responsável, o Gestor, o Diretor e o Admin. |
+| 3 | MEL-04 | Transferem o Gestor, o Diretor, o Admin **e o Técnico**. Destino: qualquer setor e qualquer unidade. Entra na fila do destino. |
+| 4 | Anexos | **Manter públicos** (risco LGPD aceito). Limite: até 5 arquivos por envio, 5 MB cada. |
+| 5 | MEL-08 | Aprovado: "Outro" + descrição. O cadastro é mantido pelo Admin, pelo Diretor e pelo Gestor da unidade. |
+| 6 | MEL-07 | **Cargo digitado livremente** (com normalização e sugestões; ver o MEL-07). |
+| 7 | MEL-10 | Aprovado: só na tela nesta leva. |
+| 8 | MEL-11 | O cliente vai enviar o original; se não chegar a tempo, usar a imagem disponível. |
+| 9 | MEL-12 | WhatsApp aprovado (Z-API); **SMS fora**. **Todos os técnicos** recebem o aviso de novo chamado; cada pessoa pode desligar os próprios avisos. |
+| 10 | MEL-06 | De acordo: "Meus chamados" e "quem abriu fecha e avalia". |
+| L1-L2 | Logo | Diagnóstico e mudanças sugeridas aprovados. |
+| L3 | Logo | Caminhos **B (símbolo de atendimento) + D (alinhada à marca SETES)**. |
+| L4.1 | Logo | Nome na logo: **"Solutos"**. |
+| L4.2 | Logo | Não há manual de marca do Instituto. |
+| L4.3 | Logo | Aprovação pela **T.I.** |
+| L4.4 | Logo | O PDF leva **só o timbrado** do Instituto. |
+
+**Pontos ainda em aberto**
+
+- ⚠️ **Nome na logo (L4.1): é preciso confirmar com o cliente.**
+  - "Solutos" é a grafia que o cliente usa em todo o relatório, mas o produto se chama
+    **SOLUTUS**, com U.
+  - Em produção, o nome exibido é **ISETES** (`APP_NAME=ISETES`), e o nome do produto não aparece
+    em lugar nenhum.
+  - Uma logo escrita "Solutos" ficaria ao lado do título "ISETES" em todas as telas.
+  - É preciso confirmar se o cliente quer (a) mudar o nome exibido do sistema para
+    "Solutus"/"Solutos", ou (b) manter "ISETES" e usar na logo só o símbolo, ou "ISETES".
+  - Se for "Solutos" com O, isso é uma grafia nova, que mexe nas variáveis de branding do deploy,
+    não no código.
+- **MEL-12:** a contratação da instância Z-API e do número dedicado depende do cliente e é o
+  caminho crítico da etapa E7.
+- **MEL-12:** o Gestor do setor fica fora do aviso de novo chamado. Confirmar se é isso mesmo.
+- **MEL-13:** definir quem cria a arte da logomarca.
 
 ## 4. Cronograma (dias úteis, uma pessoa, uma change OpenSpec por etapa)
 
@@ -248,27 +301,27 @@ Semana        1     2     3     4     5     6     7     8
             ├─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┤
 E0 Hotfix   ██                                               BUG-01, BUG-02
 E1 Abertura   ████████                                       MEL-01, MEL-06
-E2 Anexos           ████████                                 MEL-02, MEL-05 (+URL assinada)
+E2 Anexos           ███████                                  MEL-02, MEL-05
 E3 Resolução             ███                                 MEL-03
-E4 Cadastros                ███████                          MEL-07, MEL-08, MEL-09
+E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09
 E5 Transfer.                       ██████                    MEL-04
 E6 Relatórios                            ████████            MEL-10, MEL-11
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
-MEL-13      ▒ (listagem enviada na sem. 1 → retorno do cliente)
+MEL-13      ✔ proposta aprovada (B + D) → esboços → aplicação (fora da estimativa)
 Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒  (contínua, por etapa)
 ```
 
 | Etapa | Change OpenSpec sugerida | Itens | Dias | Depende de |
 |---|---|---|---|---|
-| E0 | `hotfix-login-primeiro-acesso-e-bloqueio` | BUG-01, BUG-02 | 1,5 | decisão 1 |
-| E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | decisão 2 |
-| E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 5,5 | decisão 4 |
+| E0 | `hotfix-login-primeiro-acesso-e-bloqueio` | BUG-01, BUG-02 | 1,5 | diagnóstico do BUG-01 (sonda/logs) |
+| E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — |
+| E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — |
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — |
-| E4 | `cadastros-funcao-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5,5 | decisão 5 |
-| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | decisão 3, E1 |
-| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4, decisões 6-7 |
-| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | decisão 8, conta Z-API |
-| — | (documento) `proposta-logomarca.md` | MEL-13 | 0,5 | — |
+| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — |
+| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 |
+| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) |
+| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado |
+| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | nome confirmado, arte aprovada pela T.I. |
 
 **Notas do cronograma**
 
@@ -276,7 +329,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
   deploy é por merge em `main`, então cada etapa pode ir para produção e homologação sozinha.
 - **O E0 deve sair o quanto antes, de forma isolada**: os dois bugs impedem a abertura de
   chamados num ambiente de urgência e emergência.
-- O E3 é curto e não tem dependências: dá para adiantá-lo se o E2 esperar a decisão de LGPD.
+- O E3 é curto e não tem dependências: dá para encaixá-lo onde houver folga.
 - O E7 pode começar em paralelo assim que a instância Z-API estiver contratada. O cadastro e a
   conexão do número dependem do cliente e costumam ser o caminho crítico desse item.
 - O E5 vem depois do E1 porque os dois mexem em `rbac.ts`. Em sequência, cada um tem a sua
