@@ -18,10 +18,12 @@ substitutions:
   # ATENÇÃO: estes valores podem conter espaços — sempre entre aspas onde forem
   # expandidos, e no --set-env-vars use o delimitador alternativo (^@^) para
   # tolerar vírgulas em nomes de cliente.
-  # _CLIENT_NAME vazio é intencional e suportado: o sistema passa a exibir
-  # apenas _APP_NAME, sem travessão. Não confundir com "não configurado".
-  _APP_NAME: ISETES
-  _CLIENT_NAME: ""
+  # Modelo por fork: cada cliente é um fork deste repositório que troca só
+  # _CLIENT_NAME (e as substituições de infraestrutura). Ver docs/Deploy_GCP.md.
+  # Nome do produto — NÃO ALTERAR EM FORKS.
+  _APP_NAME: SOLUTOS
+  # Nome do cliente. Vazio é suportado (exibe só o produto, sem travessão).
+  _CLIENT_NAME: ISETES
   # URL base do frontend publicado no Firebase Hosting, usada para montar os
   # links dos e-mails (${FRONTEND_URL}/chamados/{id}) e como ALLOWED_ORIGIN do
   # CORS no Cloud Run — as duas vêm desta mesma substituição para não divergir.
@@ -117,7 +119,10 @@ steps:
       - '-c'
       - |
         pip install --no-cache-dir -r requirements-docs.txt
-        APP_NAME="${_APP_NAME}" SITE_URL="${_FRONTEND_URL}/manual/" mkdocs build --strict
+        # Mesma regra de composição de branding.ts: cliente vazio => só o produto.
+        SITE_NAME="${_APP_NAME}"
+        if [ -n "${_CLIENT_NAME}" ]; then SITE_NAME="${_APP_NAME} — ${_CLIENT_NAME}"; fi
+        SITE_NAME="$$SITE_NAME" SITE_URL="${_FRONTEND_URL}/manual/" mkdocs build --strict
     waitFor: ['build-frontend']
 
   # -----------------------------------------------------------------------

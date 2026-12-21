@@ -37,7 +37,10 @@ O Administrador pode filtrar por Unidade e por Tipo de Ocorrência. O Diretor v�
 
 ## Exportação em PDF
 
-O botão **Gerar PDF** monta um documento com os filtros aplicados na tela (período, Unidade e Tipo de Ocorrência). Enquanto o documento é gerado, o botão mostra "Gerando PDF..." e fica desabilitado; ao final, o download começa automaticamente.
+O botão **Gerar PDF** monta um documento com os filtros aplicados na tela (período, Unidade e Tipo de Ocorrência). Enquanto o documento é gerado, o botão mostra "Gerando PDF..." e fica desabilitado; ao final, o download começa automaticamente, com o arquivo `relatorio_solutos_isetes.pdf`.
+
+!!! note "Nome do arquivo"
+    Desde que o sistema passou a se identificar como **SOLUTOS — ISETES**, o PDF baixado se chama `relatorio_solutos_isetes.pdf` (antes, `relatorio_isetes.pdf`). Se a sua equipe arquiva os relatórios por nome de arquivo ou tem alguma automação que procura o nome antigo, ajuste-a.
 
 O PDF contém:
 

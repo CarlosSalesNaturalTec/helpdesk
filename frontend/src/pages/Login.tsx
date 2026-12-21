@@ -85,7 +85,8 @@ export const Login: React.FC = () => {
         <div style={{ marginBottom: '32px' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
             <div className="brand-logo-capsule">
-              <BrandLogo variant="vertical" height={120} />
+              {/* Só o símbolo até a logomarca com "SOLUTOS" (MEL-13): a variante vertical traz o nome antigo desenhado. */}
+              <BrandLogo variant="mark" height={88} />
             </div>
           </div>
           <h2 style={{ fontSize: '28px', background: 'var(--brand-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', marginBottom: '8px' }}>

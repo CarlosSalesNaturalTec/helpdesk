@@ -6,8 +6,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   // Mesma assimetria de src/config.ts: nome de aplicação vazio cai no padrão,
   // nome de cliente vazio é preservado como escolha de quem publicou.
-  const appName = env.VITE_APP_NAME || 'SOLUTUS'
-  const clientName = env.VITE_CLIENT_NAME ?? 'Instituto Setes'
+  const appName = env.VITE_APP_NAME || 'SOLUTOS'
+  const clientName = env.VITE_CLIENT_NAME ?? 'ISETES'
   // O travessão é composto aqui, e não no template, para que um cliente vazio
   // não deixe um separador órfão no título da aba.
   const fullName = clientName ? `${appName} — ${clientName}` : appName
