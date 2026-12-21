@@ -101,6 +101,8 @@ Enforced in two layers:
 
 The `unitFilter()` helper in `backend/src/lib/rbac.ts` encapsulates the unit-scoping rule for single-record checks (Admin → always true, otherwise `user.unidadeId === targetUnidadeId`).
 
+**Authorship exception.** Every role may open tickets for any Sector, so a Técnico/Gestor can be the *author* of a ticket outside their scope. `rbac.ts` separates the two notions: `inRoleScope(user, ticket)` is the service scope (unit + sector, never true for SOLICITANTE), `canViewTicket(user, ticket)` is `author || inRoleScope`, and `serviceAccessError(user, ticket)` returns 404 when not visible and 403 when visible only as author. Author routes (detail, history, messages, local, anexo, close, reopen) gate on `canViewTicket`; service routes (assign, reassign, status, admin-close, reassign-candidates, urgencia) on `serviceAccessError`. Authorship never widens listings, dashboard or reports — those keep `scopeWhere()`; the author's own tickets are reached through `GET /api/tickets?meus=true` ("Meus Chamados"), which filters by `solicitanteId` instead of scope. Admin-close is hidden in the UI for the author, who closes with evaluation like any Solicitante.
+
 ### Ticket Workflow State Machine
 
 Defined in `backend/src/lib/workflow.ts`:
@@ -114,12 +116,16 @@ ABERTO → EM_ANDAMENTO → RESOLVIDO → FECHADO
 - `validateTransition(current, new)` enforces valid state changes server-side
 - Auto-attribution (Técnico): ABERTO → EM_ANDAMENTO (`PATCH /:id/assign`)
 - Reassignment (Gestor/Diretor/Admin): reassign to a Técnico or Gestor in the same Unidade and Sector as the ticket; Gestor may only reassign tickets from their own Sector (`PATCH /:id/reassign`)
-- Closing with satisfaction (Solicitante): `PATCH /:id/close` requires a nota 1-5
+- Closing with satisfaction (the ticket's author, any role): `PATCH /:id/close` requires a nota 1-5
 - Administrative close (Gestor/Diretor/Admin): `PATCH /:id/admin-close` — bypasses the satisfaction survey
 - Reopen: `PATCH /:id/reopen` requires a motivo (min 10 chars)
 - Messages: `POST /:id/messages` — if the ticket is AGUARDANDO and the sender is the Solicitante, it auto-transitions back to EM_ANDAMENTO
 
-Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM, MUDANCA_STATUS, ATRIBUICAO, REATRIBUICAO, FECHAMENTO, REABERTURA, EDICAO) with a JSON `content` payload. `EDICAO` is the odd one out — it records a field edit outside the state machine (`{ campo, de, para, editadoPor }`), and is deliberately generic so a future editable field needs no new enum value. Today only `PATCH /:id/local` writes it.
+Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM, MUDANCA_STATUS, ATRIBUICAO, REATRIBUICAO, FECHAMENTO, REABERTURA, EDICAO) with a JSON `content` payload. `EDICAO` is the odd one out — it records a field edit outside the state machine (`{ campo, de, para, editadoPor }`), and is deliberately generic so a future editable field needs no new enum value. Today `PATCH /:id/local` and `PATCH /:id/urgencia` write it.
+
+### Ticket Urgency ("A classificar")
+
+`Ticket.urgencia` is **nullable**: null means "A classificar" (not yet triaged). The Solicitante never chooses urgency — the backend ignores the field for that role; other roles may send it optionally at creation. `PATCH /api/tickets/:id/urgencia` classifies/corrects it: allowed for the **assigned** Técnico and for Gestor/Diretor/Admin within scope, closed at `FECHADO` (422), 404/403 split as in `serviceAccessError`, no-op (no history) when the value is unchanged, otherwise an `EDICAO` row `{ campo: 'urgencia', de, para, editadoPor }`. Labels and badge classes for display are single-sourced in `shared` (`URGENCIA_LABELS`, `urgenciaLabel()`, `urgenciaBadgeClass()`); the listing filter accepts the sentinel `A_CLASSIFICAR` (`URGENCIA_A_CLASSIFICAR`), which the backend maps to `urgencia: null`. Reports render null as "A classificar". `backend/src/test-autoria-urgencia.ts` is the smoke script for this and the authorship rules.
 
 ### Ticket Local & Derived Title
 
@@ -191,7 +197,7 @@ Each resource domain has its own route module under `backend/src/routes/`, all r
 | Module | Endpoints | Role gate |
 | --- | --- | --- |
 | `auth.ts` | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | public / authenticated |
-| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/locais`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `PATCH|DELETE /api/tickets/:id/anexo`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
+| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/locais`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `PATCH|DELETE /api/tickets/:id/anexo`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
 | `usuarios.ts` | `GET|POST /api/usuarios`, `PUT|DELETE /api/usuarios/:id`, `PATCH /api/usuarios/:id/{deactivate,activate}` | Admin, Diretor, Gestor |
 | `unidades.ts` | `GET|POST /api/unidades`, `PUT|DELETE /api/unidades/:id` | Admin (writes) |
 | `sectors.ts` | `GET|POST /api/sectors`, `PUT|DELETE /api/sectors/:id` | Admin (writes) |
@@ -216,6 +222,7 @@ The `backend/src/test-*.ts` files are standalone tsx scripts for manual smoke-te
 - **Auth state:** `frontend/src/context/AuthContext.tsx` — provides `user`, `login`, `logout`, `refreshUser`
 - **Routing:** `frontend/src/App.tsx` — all routes with role-gated `ProtectedRoute` wrappers; `/` redirects Solicitante to `/chamados` and everyone else to `/dashboard`
 - **Layout:** `frontend/src/components/Layout.tsx` — shared shell with navbar, role-based nav links, notification bell
+- **Routing note:** `/abrir-chamado` is open to every role; "Meus Chamados" for non-Solicitantes is `/chamados?meus=1`.
 - **Pages:** `frontend/src/pages/` — `Login`, `ChangePassword`, `Dashboard`, `Relatorios`, `Chamados`, `DetalhesChamado`, `AbrirChamado`, plus admin areas `usuarios/`, `unidades/`, `setores/` (Tipos de Ocorrência) and `tipos-problema/`
 
 ## Deployment (Google Cloud Platform)

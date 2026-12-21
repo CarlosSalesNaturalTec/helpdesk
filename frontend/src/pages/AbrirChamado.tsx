@@ -2,7 +2,7 @@ import React, { useState, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createTicket, getNiveisUrgencia, getLocais } from '../api/tickets.js';
 import { apiClient } from '../api/client.js';
-import { createTicketSchema } from '@helpdesk/shared';
+import { createTicketSchema, URGENCIA_A_CLASSIFICAR_LABEL } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { Link } from 'react-router-dom';
 import { useCodigoFalhaReferencia } from '../lib/falhaReferencia.js';
@@ -86,9 +86,14 @@ export const AbrirChamado: React.FC = () => {
 
   const filteredProblemTypes = allProblemTypes?.filter(pt => pt.sectorId === sectorId) || [];
 
+  // O Solicitante não escolhe a urgência: o chamado dele nasce "A classificar" e a equipe
+  // classifica (MEL-01). Para os demais perfis o campo é opcional.
+  const podeInformarUrgencia = user?.role !== 'SOLICITANTE';
+
   const niveisUrgenciaQuery = useQuery({
     queryKey: ['niveisUrgencia'],
     queryFn: getNiveisUrgencia,
+    enabled: podeInformarUrgencia,
   });
   const { data: niveisUrgencia, isLoading: loadingUrgencias, isError: errorUrgencias, refetch: refetchUrgencias } = niveisUrgenciaQuery;
   const codigoFalhaNiveisUrgencia = useCodigoFalhaReferencia('niveisUrgencia', niveisUrgenciaQuery);
@@ -102,7 +107,7 @@ export const AbrirChamado: React.FC = () => {
   });
 
   // Os dados de referência precisam estar presentes para que o formulário seja utilizável.
-  const referenciasIndisponiveis = !sectors || !allProblemTypes || !niveisUrgencia;
+  const referenciasIndisponiveis = !sectors || !allProblemTypes || (podeInformarUrgencia && !niveisUrgencia);
 
   // Mutation de criação
   const createMutation = useMutation({
@@ -184,7 +189,7 @@ export const AbrirChamado: React.FC = () => {
       descricao,
       sectorId: sectorId as any,
       problemTypeId: problemTypeId as any,
-      urgencia: urgencia as any,
+      urgencia: (podeInformarUrgencia && urgencia ? urgencia : undefined) as any,
     };
 
     // Validação Zod no frontend
@@ -376,9 +381,10 @@ export const AbrirChamado: React.FC = () => {
               )}
             </div>
 
-            {/* Urgência */}
+            {/* Urgência: só para quem não é Solicitante, e opcional (MEL-01) */}
+            {podeInformarUrgencia && (
             <div className="form-group">
-              <label className="form-label">Nível de Urgência</label>
+              <label className="form-label">Nível de Urgência <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(opcional)</span></label>
               {errorUrgencias ? (
                 <ListaIndisponivel nome="níveis de urgência" codigo={codigoFalhaNiveisUrgencia} onRetry={() => refetchUrgencias()} />
               ) : (
@@ -388,7 +394,7 @@ export const AbrirChamado: React.FC = () => {
                   onChange={(e) => setUrgencia(e.target.value)}
                   disabled={loadingUrgencias}
                 >
-                  <option value="">{loadingUrgencias ? 'Carregando...' : 'Selecione a urgência...'}</option>
+                  <option value="">{loadingUrgencias ? 'Carregando...' : URGENCIA_A_CLASSIFICAR_LABEL}</option>
                   {niveisUrgencia?.map((nivel) => (
                     <option key={nivel.value} value={nivel.value}>
                       {nivel.label}
@@ -402,6 +408,7 @@ export const AbrirChamado: React.FC = () => {
                 </span>
               )}
             </div>
+            )}
           </div>
 
           {/* Descrição */}
@@ -518,8 +525,8 @@ export const AbrirChamado: React.FC = () => {
 
           {referenciasIndisponiveis && !createMutation.isPending && (
             <span style={{ display: 'block', marginTop: '24px', fontSize: '13px', color: 'var(--text-muted)' }}>
-              O envio fica bloqueado enquanto as listas de Tipo de Ocorrência, Tipo de Problema e Nível de Urgência não
-              forem carregadas.
+              O envio fica bloqueado enquanto as listas de Tipo de Ocorrência, Tipo de Problema
+              {podeInformarUrgencia ? ' e Nível de Urgência' : ''} não forem carregadas.
             </span>
           )}
 

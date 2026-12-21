@@ -2,11 +2,13 @@
 
 A tela **Chamados** lista os chamados dentro do seu escopo — os seus próprios, para o Solicitante; os da sua Unidade (e, para Técnico e Gestor, do seu Tipo de Ocorrência) para os demais perfis; todos, para o Administrador.
 
+Técnico, Gestor, Diretor e Administrador têm também **Meus Chamados**, com os chamados que eles mesmos abriram, de qualquer área. Os filtros abaixo valem nas duas telas; a coluna Solicitante e o seletor de Unidade não aparecem em Meus Chamados.
+
 ## Filtros disponíveis
 
 - **Busca** por título, descrição, local, nome do solicitante ou nome da Unidade. Buscar por "Recepção", por exemplo, traz todos os chamados daquele local; buscar por uma palavra que aparece só na descrição também encontra o chamado.
 - **Tipo de Ocorrência.**
-- **Urgência** — Baixa, Média, Alta ou Crítica.
+- **Urgência** — A classificar, Baixa, Média, Alta ou Crítica. **A classificar** mostra os chamados cuja urgência ainda não foi definida pela equipe; na lista, eles aparecem com um selo tracejado.
 - **Status** — clique em um ou mais status para combiná-los; a listagem mostra os chamados que estejam em **qualquer** um dos status marcados. Nenhum status marcado equivale a "todos". O botão **Limpar** desmarca todos de uma vez.
 - **Unidade** — apenas para o Administrador.
 

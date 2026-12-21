@@ -5,6 +5,11 @@ import {
   NivelUrgenciaEnum,
   STATUS_LABELS,
   STATUS_BADGE_CLASSES,
+  URGENCIA_LABELS,
+  URGENCIA_A_CLASSIFICAR,
+  URGENCIA_A_CLASSIFICAR_LABEL,
+  urgenciaLabel,
+  urgenciaBadgeClass,
 } from '@helpdesk/shared';
 import type { TicketStatusType, NivelUrgenciaType } from '@helpdesk/shared';
 import { getTickets } from '../api/tickets.js';
@@ -13,13 +18,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client.js';
 import { TicketCard } from '../components/TicketCard.js';
 import { UnitSelector } from '../components/UnitSelector.js';
-
-const URGENCIA_LABELS: Record<NivelUrgenciaType, string> = {
-  BAIXA: 'Baixa',
-  MEDIA: 'Média',
-  ALTA: 'Alta',
-  CRITICA: 'Crítica',
-};
 
 const parsePositiveInt = (value: string | null) => {
   const n = value ? parseInt(value, 10) : NaN;
@@ -37,14 +35,23 @@ export const Chamados: React.FC = () => {
     .split(',')
     .filter((s): s is TicketStatusType => (TicketStatusEnum.options as string[]).includes(s));
   const urgenciaParam = searchParams.get('urgencia');
-  const urgenciaFilter = (NivelUrgenciaEnum.options as string[]).includes(urgenciaParam ?? '')
-    ? (urgenciaParam as NivelUrgenciaType)
-    : undefined;
+  const urgenciaFilter =
+    urgenciaParam === URGENCIA_A_CLASSIFICAR
+      ? URGENCIA_A_CLASSIFICAR
+      : (NivelUrgenciaEnum.options as string[]).includes(urgenciaParam ?? '')
+        ? (urgenciaParam as NivelUrgenciaType)
+        : undefined;
+  // "Meus Chamados" de quem não é Solicitante (MEL-06): os chamados que a pessoa abriu,
+  // fora da sua fila de atendimento. Para o Solicitante, a listagem já é sempre essa.
+  const meus = searchParams.get('meus') === '1';
   const sectorFilter = parsePositiveInt(searchParams.get('sectorId'));
   const unidadeFilter = parsePositiveInt(searchParams.get('unidadeId'));
   const page = parsePositiveInt(searchParams.get('page')) ?? 1;
 
   const isAdmin = user?.role === 'ADMIN';
+  const isSolicitante = user?.role === 'SOLICITANTE';
+  /** A listagem mostra os chamados que o próprio usuário abriu. */
+  const visaoAutor = isSolicitante || meus;
 
   // Toda mudança de filtro volta para a página 1. A busca textual substitui a entrada do
   // histórico (uma por tecla seria inútil para o botão voltar); os demais filtros empilham.
@@ -71,10 +78,11 @@ export const Chamados: React.FC = () => {
   });
 
   // Query para buscar chamados — a queryKey carrega todos os filtros, para não servir cache de outro recorte
-  const unidadeId = isAdmin ? unidadeFilter : undefined;
+  const unidadeId = isAdmin && !meus ? unidadeFilter : undefined;
   const { data, isLoading, isError } = useQuery({
-    queryKey: ['tickets', { search, status: statusFilter, urgencia: urgenciaFilter, sectorId: sectorFilter, unidadeId, page, limit }],
+    queryKey: ['tickets', { meus, search, status: statusFilter, urgencia: urgenciaFilter, sectorId: sectorFilter, unidadeId, page, limit }],
     queryFn: () => getTickets({
+      meus: meus || undefined,
       search: search || undefined,
       status: statusFilter.length ? statusFilter : undefined,
       urgencia: urgenciaFilter,
@@ -84,16 +92,6 @@ export const Chamados: React.FC = () => {
       limit,
     }),
   });
-
-  const getUrgenciaBadgeClass = (urgencia: string) => {
-    switch (urgencia) {
-      case 'BAIXA': return 'badge-urgencia-baixa';
-      case 'MEDIA': return 'badge-urgencia-media';
-      case 'ALTA': return 'badge-urgencia-alta';
-      case 'CRITICA': return 'badge-urgencia-critica';
-      default: return 'badge-secondary';
-    }
-  };
 
   const getDiasEmAberto = (criadoEm: string, status: string) => {
     if (status === 'FECHADO') return 'Finalizado';
@@ -143,22 +141,20 @@ export const Chamados: React.FC = () => {
     updateFilters({ unidadeId: id ? String(id) : undefined });
   };
 
-  const isSolicitante = user?.role === 'SOLICITANTE';
-
   return (
     <main className="main-content" style={{ maxWidth: '1200px', margin: '40px auto', width: '100%', padding: '0 20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
         <div>
           <h1 style={{ fontSize: '32px', marginBottom: '8px' }}>
-            {isSolicitante ? 'Meus Chamados' : 'Gestão de Chamados'}
+            {visaoAutor ? 'Meus Chamados' : 'Gestão de Chamados'}
           </h1>
           <p style={{ color: 'var(--text-muted)' }}>
-            {isSolicitante 
-              ? 'Acompanhe o andamento dos chamados abertos por você.' 
+            {visaoAutor
+              ? 'Acompanhe o andamento dos chamados abertos por você.'
               : `Chamados registrados na unidade ${user?.unidadeNome}.`}
           </p>
         </div>
-        {isSolicitante && (
+        {visaoAutor && (
           <Link to="/abrir-chamado" className="btn btn-primary">
             + Novo Chamado
           </Link>
@@ -199,6 +195,7 @@ export const Chamados: React.FC = () => {
             aria-label="Urgência"
           >
             <option value="">Todas as urgências</option>
+            <option value={URGENCIA_A_CLASSIFICAR}>{URGENCIA_A_CLASSIFICAR_LABEL}</option>
             {NivelUrgenciaEnum.options.map((u) => (
               <option key={u} value={u}>
                 {URGENCIA_LABELS[u]}
@@ -206,7 +203,7 @@ export const Chamados: React.FC = () => {
             ))}
           </select>
         </div>
-        {isAdmin && (
+        {isAdmin && !meus && (
           <UnitSelector selectedUnitId={unidadeFilter ?? null} onChange={handleUnidadeChange} />
         )}
         <div className="status-filter" role="group" aria-label="Filtrar por status">
@@ -248,7 +245,7 @@ export const Chamados: React.FC = () => {
       ) : !data || data.data.length === 0 ? (
         <div className="glass-panel" style={{ padding: '40px', textAlign: 'center' }}>
           <p style={{ color: 'var(--text-muted)', marginBottom: '20px' }}>Nenhum chamado encontrado.</p>
-          {isSolicitante && (
+          {visaoAutor && (
             <Link to="/abrir-chamado" className="btn btn-primary">
               Abrir Primeiro Chamado
             </Link>
@@ -265,7 +262,7 @@ export const Chamados: React.FC = () => {
                   <th>Local</th>
                   <th>Tipo de Ocorrência</th>
                   <th>Tipo de Problema</th>
-                  {!isSolicitante && <th>Solicitante</th>}
+                  {!visaoAutor && <th>Solicitante</th>}
                   <th>Status</th>
                   <th>Urgência</th>
                   <th className="col-anexo">Anexo</th>
@@ -289,7 +286,7 @@ export const Chamados: React.FC = () => {
                     <td>
                       <div style={{ color: 'var(--text-main)', fontSize: '14px' }}>{ticket.problemType?.nome || ticket.tipoProblema?.replace('_', ' ') || '-'}</div>
                     </td>
-                    {!isSolicitante && (
+                    {!visaoAutor && (
                       <td>
                         <div style={{ fontWeight: 500 }}>{ticket.solicitante.nome}</div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{ticket.unidade.nome}</div>
@@ -301,8 +298,8 @@ export const Chamados: React.FC = () => {
                       </span>
                     </td>
                     <td>
-                      <span className={`urgencia-badge ${getUrgenciaBadgeClass(ticket.urgencia)}`}>
-                        {ticket.urgencia}
+                      <span className={`urgencia-badge ${urgenciaBadgeClass(ticket.urgencia)}`}>
+                        {urgenciaLabel(ticket.urgencia)}
                       </span>
                     </td>
                     {/* Coluna Anexo */}
@@ -351,7 +348,7 @@ export const Chamados: React.FC = () => {
           {/* Cartões de chamado (Tarefa 3.3) — exibidos no lugar da tabela abaixo de 640px */}
           <div className="ticket-cards" style={{ marginBottom: '24px' }}>
             {data.data.map((ticket) => (
-              <TicketCard key={ticket.id} ticket={ticket} isSolicitante={isSolicitante} />
+              <TicketCard key={ticket.id} ticket={ticket} isSolicitante={visaoAutor} />
             ))}
           </div>
 

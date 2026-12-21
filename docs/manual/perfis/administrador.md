@@ -2,6 +2,10 @@
 
 O Administrador do Sistema tem acesso global: enxerga chamados, usuários e relatórios de **todas** as Unidades, e é o único perfil que pode gerenciar a estrutura do sistema — Unidades, Tipos de Ocorrência e Tipos de Problema.
 
+## Chamados
+
+O Administrador vê e atende chamados de todas as Unidades. Ele também pode abrir chamados (**Abrir Chamado**), com a urgência opcional, e acompanhá-los em **Meus Chamados**. Ele pode ainda classificar ou corrigir a urgência de qualquer chamado não fechado, pelo seletor **Classificar urgência…** na tela do chamado. Num chamado que o próprio Administrador abriu, o encerramento é feito com **✓ Finalizar e Avaliar**, e não pelo fechamento administrativo. Veja [Técnico](tecnico.md#abrir-chamados-e-meus-chamados) para as regras de autoria.
+
 ## Unidades
 
 Em **Unidades**, cadastre, edite e remova as Unidades do Instituto. Cada usuário (exceto o próprio Administrador) pertence a exatamente uma Unidade, que determina o que ele enxerga no sistema.

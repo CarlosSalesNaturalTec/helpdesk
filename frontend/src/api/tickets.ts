@@ -7,6 +7,7 @@ import type {
   AssignTicketInput,
   SatisfactionInput,
 } from '@helpdesk/shared';
+import type { URGENCIA_A_CLASSIFICAR } from '@helpdesk/shared';
 
 export interface Ticket {
   id: number;
@@ -16,7 +17,8 @@ export interface Ticket {
   local?: string | null;
   descricao: string;
   tipoProblema: string;
-  urgencia: string;
+  /** Nula enquanto "A classificar". */
+  urgencia: string | null;
   /** Tipado pelo enum compartilhado para indexar `STATUS_LABELS`/`STATUS_BADGE_CLASSES`. */
   status: TicketStatusType;
   /**
@@ -71,7 +73,8 @@ export interface CreateTicketInput {
   descricao: string;
   sectorId: number;
   problemTypeId: number;
-  urgencia: string;
+  /** Ausente = "A classificar". O Solicitante nunca envia (MEL-01). */
+  urgencia?: string;
   anexo?: File | null;
 }
 
@@ -85,7 +88,9 @@ export const createTicket = async (data: CreateTicketInput) => {
   formData.append('descricao', data.descricao);
   formData.append('sectorId', String(data.sectorId));
   formData.append('problemTypeId', String(data.problemTypeId));
-  formData.append('urgencia', data.urgencia);
+  if (data.urgencia) {
+    formData.append('urgencia', data.urgencia);
+  }
   if (data.anexo) {
     formData.append('anexo', data.anexo);
   }
@@ -105,7 +110,9 @@ export const createTicket = async (data: CreateTicketInput) => {
 export interface TicketListParams {
   search?: string;
   status?: TicketStatusType[];
-  urgencia?: NivelUrgenciaType;
+  urgencia?: NivelUrgenciaType | typeof URGENCIA_A_CLASSIFICAR;
+  /** "Meus Chamados": só os chamados abertos pelo próprio usuário. */
+  meus?: boolean;
   unidadeId?: number;
   sectorId?: number;
   problemTypeId?: number;
@@ -247,6 +254,17 @@ export const updateTicketLocal = async (id: number, local: string) => {
     titulo: string;
     message: string;
   }>(`/api/tickets/${id}/local`, { local });
+  return response.data;
+};
+
+/** Classificação da urgência pela equipe (MEL-01). */
+export const classificarUrgencia = async (id: number, urgencia: NivelUrgenciaType) => {
+  const response = await apiClient.patch<{
+    id: number;
+    numero: string;
+    urgencia: NivelUrgenciaType;
+    message: string;
+  }>(`/api/tickets/${id}/urgencia`, { urgencia });
   return response.data;
 };
 

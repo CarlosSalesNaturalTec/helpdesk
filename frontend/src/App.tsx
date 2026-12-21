@@ -58,15 +58,8 @@ function AppRoutes() {
         <Route path="/chamados" element={<Chamados />} />
         <Route path="/chamados/:id" element={<DetalhesChamado />} />
         
-        {/* Rota de Abertura de Chamado - Apenas Solicitante */}
-        <Route
-          path="/abrir-chamado"
-          element={
-            <ProtectedRoute allowedRoles={['SOLICITANTE']}>
-              <AbrirChamado />
-            </ProtectedRoute>
-          }
-        />
+        {/* Abertura de Chamado - todos os perfis (MEL-06) */}
+        <Route path="/abrir-chamado" element={<AbrirChamado />} />
 
         {/* Dashboard - Técnico, Gestor, Diretor e Admin */}
         <Route
