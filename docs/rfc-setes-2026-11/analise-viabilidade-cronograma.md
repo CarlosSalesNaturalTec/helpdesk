@@ -16,16 +16,19 @@ Todos os itens são viáveis na arquitetura atual. Nenhum exige trocar de stack.
 respondeu ao questionário de decisões e à proposta de logomarca em 21/12/2026 (§3), e nenhuma
 decisão bloqueia mais o início das etapas. O que segue pendente:
 
-- a contratação da instância Z-API com número dedicado (MEL-12);
+- a conta Z-API com número dedicado (MEL-12), que o cliente já está criando;
 - o arquivo original do timbrado (MEL-11), que tem plano B;
-- o nome exibido na logomarca (MEL-13, ver §3).
+- quem cria a arte da logomarca (MEL-13).
+
+Em 21/12/2026 o cliente também definiu a identidade do sistema: o **produto passa a se chamar
+SOLUTOS** (antes SOLUTUS) e o **cliente é ISETES**. Isso gera a etapa curta E8 (§4).
 
 O cliente optou por **manter os anexos públicos**. O risco de LGPD do MEL-05 foi informado e
 aceito, e fica registrado.
 
 | Cód. | Item | Viável? | Esforço | Risco | Bloqueio |
 |---|---|---|---|---|---|
-| BUG-01 | Loop "Carregando" no 1º login | ✅ causa achada | P (0,5 d) | baixo | — |
+| BUG-01 | Erro ao carregar os tipos no 1º acesso do dia | ⚠️ causa provável (H4), não confirmada | M (2 d) | médio | logs do Cloud Run |
 | BUG-02 | Bloqueio indevido de login (15 min) | ✅ causa achada | P (1 d) | baixo | — |
 | MEL-01 | Tirar a urgência do Solicitante | ✅ | P (1,5 d) | baixo | — |
 | MEL-02 | Vários anexos na abertura | ✅ | M (3 d) | médio (migração) | — |
@@ -39,29 +42,68 @@ aceito, e fica registrado.
 | MEL-10 | Dashboard de causa-raiz | ✅ | G (4 d) | baixo | MEL-07, MEL-08 |
 | MEL-11 | Papel timbrado no PDF | ✅ | P (1,5 d) | baixo | original em alta (plano B: imagem atual) |
 | MEL-12 | Alertas por e-mail / WhatsApp (SMS fora) | ✅ | G (4 d) | médio (Z-API) | contrato Z-API + número |
-| MEL-13 | Redesign da logo | ➖ proposta aprovada (B + D) | P (0,5 d) | — | nome exibido (§3) |
+| MEL-13 | Redesign da logo | ➖ proposta aprovada (B + D) | P (0,5 d) | — | arte (quem cria) |
 
-**Total estimado:** ~30 dias úteis de desenvolvimento (inclui manual do usuário e verificação de
+**Total estimado:** ~32,5 dias úteis de desenvolvimento (inclui manual do usuário e verificação de
 cada mudança), mais homologação do cliente. Cerca de 6 a 7 semanas com uma pessoa. A arte da
 logomarca não entra nessa conta.
 
 ## 2. Análise item a item
 
-### BUG-01: loop de carregamento no primeiro login. Causa confirmada.
+### BUG-01: erro ao carregar os tipos no primeiro acesso do dia. Causa não confirmada.
 
-No primeiro acesso o usuário é obrigado a trocar a senha. O token de acesso (JWT) guarda
-`mustChangePassword: true`. A rota `POST /api/auth/change-password` atualiza o banco, mas **não
-emite um token novo**: o frontend segue com o token antigo, e todas as rotas protegidas por
-`requirePasswordChange` (Tipos de Ocorrência, Tipos de Problema, locais e outras) respondem
-`403 PASSWORD_CHANGE_REQUIRED`. Só `/api/auth/me` passa, porque não tem esse guard, e por isso a
-tela parece "logada". Um novo login emite um token limpo, e é por isso que o contorno funciona.
+**Esclarecimento do cliente (21/12/2026):** "primeiro login" quer dizer o **primeiro acesso do
+dia**, ou o acesso depois de a plataforma ficar algum tempo sem uso. Não é só o primeiro acesso do
+usuário.
 
-- `backend/src/routes/auth.ts`: a troca de senha não reassina o token.
-- `frontend/src/pages/ChangePassword.tsx`: chama só `refreshUser()`, que não troca o token.
+**Hipóteses e evidências**
 
-**Correção:** a troca de senha devolve um token novo e o frontend o grava antes de redirecionar.
-O print do cliente ("Não foi possível carregar…") já é a mensagem da change
-`abrir-chamado-dropdowns-resilientes`: ela tornou o erro visível, mas não tratou a causa.
+| # | Hipótese | Situação | Evidência |
+|---|---|---|---|
+| H1 | A troca de senha não emite token novo; o token antigo segue marcado e as rotas respondem `403 PASSWORD_CHANGE_REQUIRED` | **Bug real, mas não explica o relato** | Código (`auth.ts`, `ChangePassword.tsx`). Só afeta o 1º acesso de cada usuário. |
+| H2 | A partida a frio do Cloud Run (`min-instances=0` + `prisma migrate deploy` no `CMD`) faz as requisições falharem | **Descartada como causa de erro** | Sonda de 21/12: depois de 25 min parada, a API levou **8,5 s**, mas respondeu certo, consultando o banco. A partida a frio atrasa, não falha. |
+| H3 | Conexões com o banco que caem durante a ociosidade (CPU reduzida pelo Cloud Run) e travam ou derrubam a primeira consulta | **Não reproduzida** | Sonda depois de 8 min (instância viva e ociosa) e de 25 min (instância nova): ambas consultaram o banco sem erro. Uma amostra só. |
+| H4 | A falha é do lado do navegador ou da rede, e as 3 repetições (~7 s) se esgotam. Exemplos: rede do celular ou do Wi-Fi ainda reconectando ao sair do repouso; sessão vencida | **Mais provável, falta prova** | Sobra por eliminação. Bate com "Tentar novamente"/novo login resolvendo, e com o print feito no celular. |
+
+Achados no caminho, que valem ser corrigidos de qualquer forma:
+
+- O **cache do React Query nunca é limpo no logout ou no login** (nenhum `queryClient.clear()`).
+  Um estado de erro, ou os dados de outro usuário, pode sobreviver à troca de sessão. Isso também
+  é um ponto de isolamento em computadores compartilhados (recepção, posto de enfermagem).
+- O token vale só **15 min**, sem renovação. Quem volta à aba depois disso depende de cada tela
+  tratar o 401.
+- Os 8,5 s de partida a frio caem justamente na primeira tela de quem chega de manhã.
+
+**Proposta para o E0 (cobre as hipóteses que sobraram, sem depender de achar "a" causa):**
+
+1. **H1:** a troca de senha devolve um token novo e o frontend o grava.
+2. **Instrumentar:** quando um dado de referência falhar no navegador, registrar no backend o
+   status, o tipo de erro (rede/HTTP), o tempo, se o navegador estava online e há quanto tempo o
+   token tinha vencido. A tela mostra um código curto, que o usuário pode informar à T.I. Com
+   isso, a próxima ocorrência vira evidência, e não só um relato.
+3. **Robustez:**
+   - repetir automaticamente ao voltar a rede (`online`) ou à aba (`visibilitychange`);
+   - janela de repetição maior para erro de rede/5xx (~30 s) e nenhuma repetição para 4xx;
+   - limpar o cache de queries no login e no logout;
+   - checar a validade do token ao abrir a aplicação e ao voltar à aba: se venceu, ir direto ao
+     login, sem disparar consultas.
+4. **Aquecer a API:** um `GET /api/health` ao abrir a tela de login absorve a partida a frio
+   enquanto o usuário digita.
+5. **Opcional, decisão do cliente (custo):** `--min-instances=1` em horário de expediente, ou
+   tirar `prisma migrate deploy` do `CMD` (vai para um passo da pipeline). Isso reduz a partida a
+   frio de vez.
+
+**Para fechar o diagnóstico:** consultar os logs do Cloud Run (Logs Explorer, serviço
+`helpdesk-backend`) num dia de ocorrência, filtrando `/api/sectors` e `/api/problem-types`.
+
+- Se não houver requisição registrada no horário, a falha ocorreu **antes de chegar ao servidor**
+  (H4).
+- Se houver 401 ou 403, a falha é de **sessão** (H1/H4).
+- Se houver 5xx, **reabrir a H3**.
+
+O print do cliente ("Não foi possível carregar…") é a mensagem da change
+`abrir-chamado-dropdowns-resilientes` (25/09), que tratou o caso como partida a frio. O sintoma
+continuou, o que é consistente com a H2 descartada acima.
 
 ### BUG-02: bloqueio indevido. Causa confirmada.
 
@@ -221,8 +263,7 @@ o timbrado configurado, essa logo sai.
 
 - **E-mail:** a infraestrutura já existe (SendGrid, fail-soft com timeout de 3 s). Falta um evento
   **"novo chamado aberto"**. Hoje só a atribuição notifica o técnico. Os destinatários são
-  **todos os Técnicos ativos** da unidade + setor do chamado (decisão do cliente; o Gestor não
-  entra, a menos que o cliente peça).
+  **todos os Técnicos e Gestores ativos** da unidade + setor do chamado (decisão do cliente).
 - **WhatsApp (Z-API):** um novo `WhatsAppService` no mesmo padrão do `EmailService` (mock quando
   não está configurado, timeout, nunca derruba a operação do chamado). Envio por REST
   (`POST https://api.z-api.io/instances/{instância}/token/{token}/send-text`, cabeçalho
@@ -266,30 +307,41 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 | 6 | MEL-07 | **Cargo digitado livremente** (com normalização e sugestões; ver o MEL-07). |
 | 7 | MEL-10 | Aprovado: só na tela nesta leva. |
 | 8 | MEL-11 | O cliente vai enviar o original; se não chegar a tempo, usar a imagem disponível. |
-| 9 | MEL-12 | WhatsApp aprovado (Z-API); **SMS fora**. **Todos os técnicos** recebem o aviso de novo chamado; cada pessoa pode desligar os próprios avisos. |
+| 9 | MEL-12 | WhatsApp aprovado (Z-API); **SMS fora**. **Todos os técnicos e o Gestor** do setor recebem o aviso de novo chamado; cada pessoa pode desligar os próprios avisos. A conta Z-API já está sendo criada pelo cliente. |
 | 10 | MEL-06 | De acordo: "Meus chamados" e "quem abriu fecha e avalia". |
 | L1-L2 | Logo | Diagnóstico e mudanças sugeridas aprovados. |
 | L3 | Logo | Caminhos **B (símbolo de atendimento) + D (alinhada à marca SETES)**. |
-| L4.1 | Logo | Nome na logo: **"Solutos"**. |
+| L4.1 | Logo | Nome na logo: **SOLUTOS**, o nome do produto. |
 | L4.2 | Logo | Não há manual de marca do Instituto. |
 | L4.3 | Logo | Aprovação pela **T.I.** |
 | L4.4 | Logo | O PDF leva **só o timbrado** do Instituto. |
 
+| N1 | Identidade | **Produto: SOLUTOS** (fixo, com O; substitui SOLUTUS). **Cliente: ISETES.** Para atender outro cliente, faz-se um fork do repositório e troca-se só o nome do cliente; o nome do produto não muda. |
+
+**Efeito da decisão N1 na marca configurável (Branding)**
+
+- O mecanismo atual já atende: `APP_NAME` = produto e `CLIENT_NAME` = cliente, compostos como
+  `SOLUTOS — ISETES`.
+- O deploy de produção hoje usa o contrário: `_APP_NAME=ISETES` e `_CLIENT_NAME` vazio (change
+  `status-pendente-e-isetes`), justamente para esconder o nome do produto. A decisão N1 reverte
+  isso: `_APP_NAME=SOLUTOS` e `_CLIENT_NAME=ISETES`.
+- O padrão `SOLUTUS` no código (`backend/src/lib/branding.ts`, `frontend/src/config.ts`,
+  `mkdocs.yml`, `frontend/vite.config.ts`, `.env.example`) passa a ser `SOLUTOS`, assim como as
+  citações em `CLAUDE.md`, `openspec/config.yaml` e na spec `core-ui`.
+- O nome dos PDFs baixados muda junto, porque o slug é derivado do nome.
+- O **modelo por fork** troca o que o `CLAUDE.md` descreve hoje ("novo cliente = novo deploy com
+  outras substituições"). Continua sem código por cliente: o fork só muda as substituições
+  `_CLIENT_NAME` (e o timbrado, MEL-11) no `cloudbuild.yaml`. O `CLAUDE.md` deve registrar isso.
+- ⚠️ A logo horizontal (barra superior) e a vertical (tela de login) são imagens com a palavra
+  "SOLUTUS" desenhada. Até a logo nova (MEL-13) ficar pronta, essas telas mostrariam "SOLUTUS"
+  ao lado do título "SOLUTOS — ISETES". Recomendação: na etapa E8, usar provisoriamente só o
+  símbolo (`mark`), que não tem texto.
+
 **Pontos ainda em aberto**
 
-- ⚠️ **Nome na logo (L4.1): é preciso confirmar com o cliente.**
-  - "Solutos" é a grafia que o cliente usa em todo o relatório, mas o produto se chama
-    **SOLUTUS**, com U.
-  - Em produção, o nome exibido é **ISETES** (`APP_NAME=ISETES`), e o nome do produto não aparece
-    em lugar nenhum.
-  - Uma logo escrita "Solutos" ficaria ao lado do título "ISETES" em todas as telas.
-  - É preciso confirmar se o cliente quer (a) mudar o nome exibido do sistema para
-    "Solutus"/"Solutos", ou (b) manter "ISETES" e usar na logo só o símbolo, ou "ISETES".
-  - Se for "Solutos" com O, isso é uma grafia nova, que mexe nas variáveis de branding do deploy,
-    não no código.
-- **MEL-12:** a contratação da instância Z-API e do número dedicado depende do cliente e é o
-  caminho crítico da etapa E7.
-- **MEL-12:** o Gestor do setor fica fora do aviso de novo chamado. Confirmar se é isso mesmo.
+- **MEL-12:** a conta Z-API e o número dedicado estão sendo criados pelo cliente. É o caminho
+  crítico da etapa E7; precisamos das credenciais (instância, token e Client-Token) para o
+  Secret Manager.
 - **MEL-13:** definir quem cria a arte da logomarca.
 
 ## 4. Cronograma (dias úteis, uma pessoa, uma change OpenSpec por etapa)
@@ -299,7 +351,7 @@ A ordem segue a prioridade do cliente (críticos primeiro) e as dependências t�
 ```
 Semana        1     2     3     4     5     6     7     8
             ├─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┤
-E0 Hotfix   ██                                               BUG-01, BUG-02
+E0 Hotfix   ███                                              BUG-01 (sessão + instrumentação), BUG-02
 E1 Abertura   ████████                                       MEL-01, MEL-06
 E2 Anexos           ███████                                  MEL-02, MEL-05
 E3 Resolução             ███                                 MEL-03
@@ -307,13 +359,14 @@ E4 Cadastros                ██████                           MEL-07,
 E5 Transfer.                       ██████                    MEL-04
 E6 Relatórios                            ████████            MEL-10, MEL-11
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
+E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)
 MEL-13      ✔ proposta aprovada (B + D) → esboços → aplicação (fora da estimativa)
 Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒  (contínua, por etapa)
 ```
 
 | Etapa | Change OpenSpec sugerida | Itens | Dias | Depende de |
 |---|---|---|---|---|
-| E0 | `hotfix-login-primeiro-acesso-e-bloqueio` | BUG-01, BUG-02 | 1,5 | diagnóstico do BUG-01 (sonda/logs) |
+| E0 | `hotfix-sessao-e-bloqueio-login` | BUG-01, BUG-02 | 3 | — (os logs refinam, mas não bloqueiam) |
 | E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — |
 | E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — |
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — |
@@ -321,7 +374,8 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 |
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado |
-| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | nome confirmado, arte aprovada pela T.I. |
+| E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — |
+| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. |
 
 **Notas do cronograma**
 
@@ -330,6 +384,8 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 - **O E0 deve sair o quanto antes, de forma isolada**: os dois bugs impedem a abertura de
   chamados num ambiente de urgência e emergência.
 - O E3 é curto e não tem dependências: dá para encaixá-lo onde houver folga.
+- O E8 é só de configuração e textos. Pode sair junto com o E0 ou logo depois, para a identidade
+  certa já aparecer na homologação das demais etapas.
 - O E7 pode começar em paralelo assim que a instância Z-API estiver contratada. O cadastro e a
   conexão do número dependem do cliente e costumam ser o caminho crítico desse item.
 - O E5 vem depois do E1 porque os dois mexem em `rbac.ts`. Em sequência, cada um tem a sua
