@@ -101,7 +101,7 @@ Enforced in two layers:
 
 The `unitFilter()` helper in `backend/src/lib/rbac.ts` encapsulates the unit-scoping rule for single-record checks (Admin → always true, otherwise `user.unidadeId === targetUnidadeId`).
 
-**Authorship exception.** Every role may open tickets for any Sector, so a Técnico/Gestor can be the *author* of a ticket outside their scope. `rbac.ts` separates the two notions: `inRoleScope(user, ticket)` is the service scope (unit + sector, never true for SOLICITANTE), `canViewTicket(user, ticket)` is `author || inRoleScope`, and `serviceAccessError(user, ticket)` returns 404 when not visible and 403 when visible only as author. Author routes (detail, history, messages, local, anexo, close, reopen) gate on `canViewTicket`; service routes (assign, reassign, status, admin-close, reassign-candidates, urgencia) on `serviceAccessError`. Authorship never widens listings, dashboard or reports — those keep `scopeWhere()`; the author's own tickets are reached through `GET /api/tickets?meus=true` ("Meus Chamados"), which filters by `solicitanteId` instead of scope. Admin-close is hidden in the UI for the author, who closes with evaluation like any Solicitante.
+**Authorship exception.** Every role may open tickets for any Sector, so a Técnico/Gestor can be the *author* of a ticket outside their scope. `rbac.ts` separates the two notions: `inRoleScope(user, ticket)` is the service scope (unit + sector, never true for SOLICITANTE), `canViewTicket(user, ticket)` is `author || inRoleScope`, and `serviceAccessError(user, ticket)` returns 404 when not visible and 403 when visible only as author. Author routes (detail, history, messages, local, ABERTURA attachments, close, reopen) gate on `canViewTicket`; service routes (assign, reassign, status, admin-close, reassign-candidates, urgencia) on `serviceAccessError`. Authorship never widens listings, dashboard or reports — those keep `scopeWhere()`; the author's own tickets are reached through `GET /api/tickets?meus=true` ("Meus Chamados"), which filters by `solicitanteId` instead of scope. Admin-close is hidden in the UI for the author, who closes with evaluation like any Solicitante.
 
 ### Ticket Workflow State Machine
 
@@ -121,7 +121,7 @@ ABERTO → EM_ANDAMENTO → RESOLVIDO → FECHADO
 - Reopen: `PATCH /:id/reopen` requires a motivo (min 10 chars)
 - Messages: `POST /:id/messages` — if the ticket is AGUARDANDO and the sender is the Solicitante, it auto-transitions back to EM_ANDAMENTO
 
-Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM, MUDANCA_STATUS, ATRIBUICAO, REATRIBUICAO, FECHAMENTO, REABERTURA, EDICAO) with a JSON `content` payload. `EDICAO` is the odd one out — it records a field edit outside the state machine (`{ campo, de, para, editadoPor }`), and is deliberately generic so a future editable field needs no new enum value. Today `PATCH /:id/local` and `PATCH /:id/urgencia` write it.
+Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM, MUDANCA_STATUS, ATRIBUICAO, REATRIBUICAO, FECHAMENTO, REABERTURA, EDICAO) with a JSON `content` payload. `EDICAO` is the odd one out — it records a field edit outside the state machine (`{ campo, de, para, editadoPor }`), and is deliberately generic so a future editable field needs no new enum value. Today `PATCH /:id/local`, `PATCH /:id/urgencia` and the attachment routes (`campo: 'anexos'`) write it.
 
 ### Ticket Urgency ("A classificar")
 
@@ -168,13 +168,14 @@ the client's request. `Ticket.local` is nullable: tickets created before the fie
 
 ### Ticket Attachments (Google Cloud Storage)
 
-One optional attachment per ticket, stored as denormalized columns on `Ticket` (`anexoUrl`, `anexoNome`, `anexoTipo`, `anexoTamanho`).
+Any number of attachments per ticket, one row each in `TicketAttachment` (`origem` ABERTURA | CONCLUSAO, `url`, `nome`, `tipo`, `tamanho`, `enviadoPorId`, `criadoEm`; cascades with the ticket). ABERTURA = evidence from whoever opened the ticket; CONCLUSAO = proof of service (MEL-05).
 
-- **Validation** (`backend/src/lib/attachment.ts`): JPG, PNG, PDF, DOCX only; max 5 MB. `@fastify/multipart` enforces the same 5 MB limit at the transport level.
-- **Storage** (`backend/src/lib/storage.ts`): uploads via `@google-cloud/storage` using Application Default Credentials (automatic in Cloud Run). Objects are made public and the public URL `https://storage.googleapis.com/<bucket>/<path>` is stored. Object path: `tickets/{ticketId}/{uuid}-{filename}`.
-- **Endpoints:** `POST /api/tickets` accepts `multipart/form-data` with an optional file; `PATCH /api/tickets/:id/anexo` replaces it; `DELETE /api/tickets/:id/anexo` removes it.
-- Ticket creation with an attachment creates the ticket first (the id is needed for the object path), then uploads; a failed upload deletes the ticket and returns 502.
-- Requires `GCS_BUCKET_NAME`; without it, attachment requests fail with 500. See `docs/gcs-bucket-setup.md`.
+- **Limits & types are single-sourced in `shared/src/schemas/anexo.ts`**: JPG, PNG, PDF, DOC, DOCX, XLS, XLSX; 5 MB per file; **10 files per request** (`ANEXO_MAX_POR_ENVIO`, a client decision). `@fastify/multipart` enforces both (`fileSize`, `files`); `lib/attachment.ts` turns its limit errors into 400s.
+- **Batching.** Cloud Run rejects HTTP/1 requests above 32 MiB, and 10 × 5 MB is 50 MB. The frontend splits a user's "envio" into batches of ≤ 25 MiB (`dividirEmLotes()`); the server only ever sees requests within the per-request limits. On creation the first batch rides along with `POST /api/tickets` (atomic: a failed upload deletes the uploads and the ticket, 502); later batches go to `POST /:id/anexos` and failures are reported back, not rolled back.
+- **Endpoints:** `POST /api/tickets` (repeatable `anexos` field; legacy `anexo` accepted); `POST /api/tickets/:id/anexos` with `origem` — ABERTURA only for the ticket's author while not FECHADO; CONCLUSAO for the service team (assigned Técnico, or Gestor/Diretor/Admin in scope) while EM_ANDAMENTO/AGUARDANDO/RESOLVIDO; `DELETE /api/tickets/:id/anexos/:anexoId` only by whoever uploaded that file, while not FECHADO. 404/403/422 follow the E1 convention. Additions/removals after opening write `EDICAO` `{ campo: 'anexos', origem, de, para, editadoPor }`. Resolving with proof = the UI uploads CONCLUSAO first, then calls `/status`.
+- **API shape:** listing returns `anexosCount`; detail returns `anexos[]` (with `enviadoPor`). Neither returns the legacy columns.
+- **Legacy columns.** `Ticket.anexoUrl/anexoNome/anexoTipo/anexoTamanho` are still in the schema, unread and unwritten: migration `*_ticket_attachment` copied them into the table, and they stay so the previous revision keeps working during a deploy. **A future migration that drops them must first re-copy leftovers (`WHERE NOT EXISTS`).**
+- **Storage** (`backend/src/lib/storage.ts`) is a swappable driver: GCS when `GCS_BUCKET_NAME` is set (ADC, objects made public, URL `https://storage.googleapis.com/<bucket>/tickets/{ticketId}/{uuid}-{filename}`); a local folder when only `ANEXOS_DIR_LOCAL` is set (development only, served by `GET /dev-anexos/*`, registered only without a bucket); an in-memory driver injected with `setStorageDriver()` by `backend/src/test-anexos.ts`. With no driver, attachment requests fail with 500. See `docs/gcs-bucket-setup.md`.
 
 ### Notifications (in-app + email)
 
@@ -197,7 +198,7 @@ Each resource domain has its own route module under `backend/src/routes/`, all r
 | Module | Endpoints | Role gate |
 | --- | --- | --- |
 | `auth.ts` | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | public / authenticated |
-| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/locais`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `PATCH|DELETE /api/tickets/:id/anexo`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
+| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/locais`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `POST /api/tickets/:id/anexos`, `DELETE /api/tickets/:id/anexos/:anexoId`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
 | `usuarios.ts` | `GET|POST /api/usuarios`, `PUT|DELETE /api/usuarios/:id`, `PATCH /api/usuarios/:id/{deactivate,activate}` | Admin, Diretor, Gestor |
 | `unidades.ts` | `GET|POST /api/unidades`, `PUT|DELETE /api/unidades/:id` | Admin (writes) |
 | `sectors.ts` | `GET|POST /api/sectors`, `PUT|DELETE /api/sectors/:id` | Admin (writes) |
@@ -248,7 +249,7 @@ The Cloud Run service account needs `roles/storage.objectAdmin` on the attachmen
 
 ### Environment Variables
 
-See `.env.example` for the full documented list. Required: `DATABASE_URL`, `JWT_SECRET`. Optional/contextual: `SENDGRID_API_KEY`, `EMAIL_FROM`, `FRONTEND_URL`, `ALLOWED_ORIGIN`, `PORT`, `HOST`, `GCS_BUCKET_NAME` (required for attachments), `VITE_API_URL` (frontend build-time), `APP_NAME`/`CLIENT_NAME` and their frontend build-time counterparts `VITE_APP_NAME`/`VITE_CLIENT_NAME` (see [Branding](#branding-configurable-app-name--client-name)).
+See `.env.example` for the full documented list. Required: `DATABASE_URL`, `JWT_SECRET`. Optional/contextual: `SENDGRID_API_KEY`, `EMAIL_FROM`, `FRONTEND_URL`, `ALLOWED_ORIGIN`, `PORT`, `HOST`, `GCS_BUCKET_NAME` (required for attachments in production), `ANEXOS_DIR_LOCAL` (dev-only local attachment storage), `VITE_API_URL` (frontend build-time), `APP_NAME`/`CLIENT_NAME` and their frontend build-time counterparts `VITE_APP_NAME`/`VITE_CLIENT_NAME` (see [Branding](#branding-configurable-app-name--client-name)).
 
 The email variables are wired through the `_EMAIL_FROM` and `_FRONTEND_URL` substitutions in `cloudbuild.yaml`, and both names must stay in sync with `backend/src/services/email.ts` — it reads exactly `EMAIL_FROM` and `FRONTEND_URL`, silently falling back to `helpdesk@naturaltec.com.br` and `http://localhost:5173` when they are unset.
 

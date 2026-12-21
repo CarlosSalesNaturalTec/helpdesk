@@ -160,7 +160,8 @@ entram juntos.
 
 - MEL-05 acrescenta XLS/XLSX à lista branca (`lib/attachment.ts`), o upload no modal de
   "Resolver" e a exibição em uma seção "Comprovação" no detalhe do chamado.
-- Limites sugeridos: 5 MB por arquivo e até 5 arquivos por envio.
+- Limites: 5 MB por arquivo e até 10 arquivos por envio (revisado pelo cliente; a sugestão era 5).
+  Como 10 × 5 MB passa do limite de 32 MiB por requisição do Cloud Run, o navegador envia em lotes.
 
 > ⚠️ **Risco LGPD (já existe hoje, e o MEL-05 o agrava). Decisão do cliente em 21/12/2026:
 > manter como está. Risco informado e aceito; a URL assinada sai do escopo.** Os objetos no GCS são **públicos**:
@@ -322,7 +323,7 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 | 1 | BUG-02 | Aprovado: 5 falhas em 15 min ⇒ bloqueio de 5 min, aviso das tentativas restantes e botão "Desbloquear" (Gestor, Diretor, Admin). |
 | 2 | MEL-01 | Aprovado: o chamado nasce "A classificar". Reclassificam o técnico responsável, o Gestor, o Diretor e o Admin. |
 | 3 | MEL-04 | Transferem o Gestor, o Diretor, o Admin **e o Técnico**. Destino: qualquer setor e qualquer unidade. Entra na fila do destino. |
-| 4 | Anexos | **Manter públicos** (risco LGPD aceito). Limite: até 5 arquivos por envio, 5 MB cada. |
+| 4 | Anexos | **Manter públicos** (risco LGPD aceito). Limite: até 10 arquivos por envio, 5 MB cada (revisado pelo cliente; antes eram 5). |
 | 5 | MEL-08 | Aprovado: "Outro" + descrição. O cadastro é mantido pelo Admin, pelo Diretor e pelo Gestor da unidade. |
 | 6 | MEL-07 | **Cargo digitado livremente** (com normalização e sugestões; ver o MEL-07). |
 | 7 | MEL-10 | Aprovado: só na tela nesta leva. |
@@ -366,36 +367,48 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 ## 4. Cronograma (dias úteis, uma pessoa, uma change OpenSpec por etapa)
 
+### Andamento (atualizado em 21/12/2026)
+
+| Situação | Etapas | Dias estimados |
+|---|---|---|
+| ✅ Concluídas e em produção | E0, E8, E1 | 7 |
+| 🔄 Implementada, aguardando merge | E2 | 4,5 |
+| ⏳ A implementar | E3, E4, E5, E6, E7, MEL-13 (aplicação) | 21 + arte |
+
+Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência). O E8 foi
+antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
+homologação das etapas seguintes.
+
 A ordem segue a prioridade do cliente (críticos primeiro) e as dependências técnicas.
 
 ```
 Semana        1     2     3     4     5     6     7     8
             ├─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┤
-E0 Hotfix   ███                                              BUG-01 (sessão + instrumentação), BUG-02
-E1 Abertura   ████████                                       MEL-01, MEL-06
-E2 Anexos           ███████                                  MEL-02, MEL-05
+E0 Hotfix   ███                                              BUG-01 (sessão + instrumentação), BUG-02  [concluída]
+E1 Abertura   ████████                                       MEL-01, MEL-06  [concluída]
+E2 Anexos           ███████                                  MEL-02, MEL-05  [em andamento]
 E3 Resolução             ███                                 MEL-03
 E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09
 E5 Transfer.                       ██████                    MEL-04
 E6 Relatórios                            ████████            MEL-10, MEL-11
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
-E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)
+E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)  [concluída]
 MEL-13      ✔ proposta aprovada (B + D) → esboços → aplicação (fora da estimativa)
 Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒  (contínua, por etapa)
 ```
 
-| Etapa | Change OpenSpec sugerida | Itens | Dias | Depende de |
-|---|---|---|---|---|
-| E0 | `hotfix-sessao-e-bloqueio-login` | BUG-01, BUG-02 | 3 | — (os logs refinam, mas não bloqueiam) |
-| E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — |
-| E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — |
-| E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — |
-| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — |
-| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 |
-| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) |
-| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado |
-| E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — |
-| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. |
+| Etapa | Change OpenSpec | Itens | Dias | Depende de | Situação |
+|---|---|---|---|---|---|
+| E0 | `hotfix-sessao-e-bloqueio-login` | BUG-01, BUG-02 | 3 | — (os logs refinam, mas não bloqueiam) | ✅ Concluída: PR #28, arquivada em 21/12/2026 |
+| E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — | ✅ Concluída: PR #29, arquivada em 21/12/2026 |
+| E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | 🔄 Implementada, aguardando merge |
+| E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ⏳ A implementar |
+| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ⏳ A implementar |
+| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ⏳ A implementar (dependência E1 atendida) |
+| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ A implementar |
+| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ A implementar (aguarda credenciais Z-API) |
+| E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
+| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | ⏳ Aguarda arte |
 
 **Notas do cronograma**
 

@@ -53,4 +53,4 @@ Sem a segunda linha, a consulta lista todas as falhas do período. Se o usuário
 
 ## Anexos
 
-Os arquivos anexados a chamados são validados por tipo (JPG, PNG, PDF, DOCX) e tamanho (até 5 MB) antes do upload — veja [Anexos](../funcionalidades/anexos.md). Os objetos ficam em um bucket do Google Cloud Storage com acesso público por URL, da mesma forma que o próprio frontend.
+Os arquivos anexados a chamados são validados por tipo (JPG, PNG, PDF, DOC, DOCX, XLS, XLSX), tamanho (até 5 MB por arquivo) e quantidade (até 10 por envio) antes do upload — veja [Anexos](../funcionalidades/anexos.md). Os objetos ficam em um bucket do Google Cloud Storage com acesso público por URL, da mesma forma que o próprio frontend.

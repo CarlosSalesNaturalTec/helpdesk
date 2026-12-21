@@ -69,6 +69,7 @@ model User {
   ticketsSolicitados    Ticket[]        @relation("Solicitante")
   ticketsAtribuidos     Ticket[]        @relation("Tecnico")
   ticketHistory         TicketHistory[]
+  anexosEnviados        TicketAttachment[] @relation("AnexosEnviados")
   notifications         Notification[]
 }
 
@@ -125,12 +126,38 @@ model Ticket {
   history       TicketHistory[]
   satisfaction  Satisfaction?
   notifications Notification[]
+  anexos        TicketAttachment[]
+  /// LEGADO (E2): o anexo único de antes da tabela TicketAttachment. A migração copiou os valores
+  /// para a tabela; o código não lê nem escreve mais aqui. A etapa que remover estas colunas
+  /// deve recopiar antes os remanescentes (WHERE NOT EXISTS) — ver design da E2, D2.
   anexoUrl      String?
   anexoNome     String?
   anexoTipo     String?
   anexoTamanho  Int?
   criadoEm      DateTime        @default(now())
   atualizadoEm  DateTime        @updatedAt
+}
+
+/// Origem de um anexo: evidências da abertura ou comprovação do serviço na conclusão.
+enum AnexoOrigem {
+  ABERTURA
+  CONCLUSAO
+}
+
+model TicketAttachment {
+  id           Int         @id @default(autoincrement())
+  ticketId     Int
+  ticket       Ticket      @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  origem       AnexoOrigem
+  url          String
+  nome         String
+  tipo         String
+  tamanho      Int
+  enviadoPorId Int
+  enviadoPor   User        @relation("AnexosEnviados", fields: [enviadoPorId], references: [id])
+  criadoEm     DateTime    @default(now())
+
+  @@index([ticketId, origem])
 }
 
 model TicketHistory {

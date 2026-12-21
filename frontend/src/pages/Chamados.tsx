@@ -304,16 +304,15 @@ export const Chamados: React.FC = () => {
                     </td>
                     {/* Coluna Anexo */}
                     <td className="col-anexo">
-                      {ticket.anexoUrl ? (
-                        <a
-                          href={ticket.anexoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={ticket.anexoNome || 'Ver anexo'}
-                          style={{ fontSize: '20px', textDecoration: 'none', cursor: 'pointer' }}
+                      {ticket.anexosCount ? (
+                        <Link
+                          to={`/chamados/${ticket.id}`}
+                          title={`${ticket.anexosCount} anexo(s)`}
+                          aria-label={`${ticket.anexosCount} anexo(s)`}
+                          style={{ fontSize: '14px', textDecoration: 'none', color: 'var(--text-main)', whiteSpace: 'nowrap' }}
                         >
-                          {ticket.anexoTipo?.startsWith('image/') ? '🖼️' : '📄'}
-                        </a>
+                          📎 {ticket.anexosCount}
+                        </Link>
                       ) : (
                         <span style={{ color: 'var(--text-muted)', fontSize: '14px' }}>—</span>
                       )}

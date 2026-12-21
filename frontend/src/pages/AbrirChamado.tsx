@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createTicket, getNiveisUrgencia, getLocais } from '../api/tickets.js';
 import { apiClient } from '../api/client.js';
@@ -6,12 +6,8 @@ import { createTicketSchema, URGENCIA_A_CLASSIFICAR_LABEL } from '@helpdesk/shar
 import { useAuth } from '../context/AuthContext.js';
 import { Link } from 'react-router-dom';
 import { useCodigoFalhaReferencia } from '../lib/falhaReferencia.js';
+import { SeletorAnexos } from '../components/SeletorAnexos.js';
 
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-const ALLOWED_EXTENSIONS = '.jpg,.jpeg,.png,.pdf,.docx';
-const ALLOWED_TYPES_LABEL = 'JPG, PNG, PDF ou DOCX';
 
 /**
  * Ocupa o lugar do seletor quando a sua lista de referência não pôde ser carregada.
@@ -54,14 +50,12 @@ export const AbrirChamado: React.FC = () => {
   const [problemTypeId, setProblemTypeId] = useState<number | ''>('');
   const [urgencia, setUrgencia] = useState('');
 
-  // Estado do anexo
-  const [anexoFile, setAnexoFile] = useState<File | null>(null);
-  const [anexoError, setAnexoError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  // Anexos (até 10; enviados em lotes pela camada de API — design da E2, D9)
+  const [anexos, setAnexos] = useState<File[]>([]);
 
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [successData, setSuccessData] = useState<{ numero: string; id: number } | null>(null);
+  const [successData, setSuccessData] = useState<{ numero: string; id: number; anexosNaoEnviados: string[] } | null>(null);
 
   // Queries para os dropdowns
   const sectorsQuery = useQuery({
@@ -113,7 +107,7 @@ export const AbrirChamado: React.FC = () => {
   const createMutation = useMutation({
     mutationFn: createTicket,
     onSuccess: (data) => {
-      setSuccessData({ numero: data.numero, id: data.id });
+      setSuccessData({ numero: data.numero, id: data.id, anexosNaoEnviados: data.anexosNaoEnviados.map((f) => f.name) });
       // Um local novo passa a valer como sugestão já na abertura seguinte, inclusive
       // no "Abrir Outro Chamado", que não desmonta a página.
       queryClient.invalidateQueries({ queryKey: ['locais'] });
@@ -123,10 +117,9 @@ export const AbrirChamado: React.FC = () => {
       setSectorId('');
       setProblemTypeId('');
       setUrgencia('');
-      setAnexoFile(null);
+      setAnexos([]);
       setValidationErrors({});
       setSubmitError(null);
-      setAnexoError(null);
     },
     onError: (error: any) => {
       const errMsg = error.response?.data?.error || 'Ocorreu um erro ao enviar o chamado.';
@@ -134,52 +127,7 @@ export const AbrirChamado: React.FC = () => {
     },
   });
 
-  /**
-   * Valida o arquivo selecionado (tipo e tamanho) com feedback imediato.
-   */
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] || null;
-    setAnexoError(null);
-    if (!file) {
-      setAnexoFile(null);
-      return;
-    }
-    // Validar tipo
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setAnexoError(`Tipo de arquivo não permitido. Tipos aceitos: ${ALLOWED_TYPES_LABEL}`);
-      setAnexoFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    // Validar tamanho
-    if (file.size > MAX_FILE_SIZE) {
-      setAnexoError('O arquivo excede o tamanho máximo de 5 MB');
-      setAnexoFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = '';
-      return;
-    }
-    setAnexoFile(file);
-  };
-
-  const handleRemoveFile = () => {
-    setAnexoFile(null);
-    setAnexoError(null);
-    if (fileInputRef.current) fileInputRef.current.value = '';
-  };
-
-  const formatFileSize = (bytes: number) => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  };
-
-  const getFileIcon = (type: string) => {
-    if (type.startsWith('image/')) return '🖼️';
-    if (type === 'application/pdf') return '📄';
-    return '📝';
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit =(e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
     setValidationErrors({});
@@ -206,7 +154,7 @@ export const AbrirChamado: React.FC = () => {
 
     createMutation.mutate({
       ...formData,
-      anexo: anexoFile,
+      anexos,
     });
   };
 
@@ -232,6 +180,15 @@ export const AbrirChamado: React.FC = () => {
           }}>
             #{successData.numero}
           </div>
+          {successData.anexosNaoEnviados.length > 0 && (
+            <div role="alert" style={{ textAlign: 'left', marginBottom: '24px', padding: '12px 16px', borderRadius: '8px', border: '1px solid var(--warning-main, #d97706)', background: 'var(--bg-surface-subtle)', fontSize: '14px' }}>
+              <strong>Alguns anexos não foram enviados:</strong>
+              <ul style={{ margin: '8px 0', paddingLeft: '20px' }}>
+                {successData.anexosNaoEnviados.map((n) => <li key={n}>{n}</li>)}
+              </ul>
+              O chamado foi registrado. Abra-o e use <strong>+ Adicionar anexos</strong> para enviá-los de novo.
+            </div>
+          )}
           <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
             <Link to={`/chamados/${successData.id}`} className="btn btn-primary">
               Visualizar Chamado
@@ -437,90 +394,12 @@ export const AbrirChamado: React.FC = () => {
             )}
           </div>
 
-          {/* Anexo (Opcional) */}
+          {/* Anexos (opcionais) */}
           <div className="form-group" style={{ marginTop: '8px' }}>
-            <label className="form-label">
-              Anexo <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opcional — {ALLOWED_TYPES_LABEL}, máx. 5 MB)</span>
+            <label className="form-label" htmlFor="anexo-input">
+              Anexos <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opcional)</span>
             </label>
-
-            {!anexoFile ? (
-              <div
-                id="anexo-dropzone"
-                onClick={() => fileInputRef.current?.click()}
-                style={{
-                  border: `2px dashed ${anexoError ? 'var(--danger-main)' : 'var(--border-color)'}`,
-                  borderRadius: '8px',
-                  padding: '24px',
-                  textAlign: 'center',
-                  cursor: 'pointer',
-                  background: 'var(--bg-surface-subtle)',
-                  transition: 'border-color 0.2s',
-                }}
-                onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--primary-main)')}
-                onMouseLeave={(e) => (e.currentTarget.style.borderColor = anexoError ? 'var(--danger-main)' : 'var(--border-color)')}
-              >
-                <div style={{ fontSize: '32px', marginBottom: '8px' }}>📎</div>
-                <p style={{ color: 'var(--text-muted)', fontSize: '14px', margin: 0 }}>
-                  Clique para selecionar um arquivo
-                </p>
-                <p style={{ color: 'var(--text-muted)', fontSize: '12px', marginTop: '4px' }}>
-                  {ALLOWED_TYPES_LABEL} — até 5 MB
-                </p>
-              </div>
-            ) : (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px 16px',
-                border: '1px solid var(--border-color)',
-                borderRadius: '8px',
-                background: 'var(--primary-tint)',
-              }}>
-                <span style={{ fontSize: '24px' }}>{getFileIcon(anexoFile.type)}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '14px', fontWeight: 500, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {anexoFile.name}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {formatFileSize(anexoFile.size)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemoveFile}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--danger-main)',
-                    fontSize: '18px',
-                    padding: '4px',
-                    lineHeight: 1,
-                  }}
-                  title="Remover arquivo"
-                >
-                  ✕
-                </button>
-              </div>
-            )}
-
-            {/* Input de arquivo oculto */}
-            <input
-              ref={fileInputRef}
-              type="file"
-              id="anexo-input"
-              accept={ALLOWED_EXTENSIONS}
-              onChange={handleFileChange}
-              style={{ display: 'none' }}
-            />
-
-            {/* Feedback de erro de validação de arquivo */}
-            {anexoError && (
-              <span style={{ color: 'var(--danger-main)', fontSize: '12px', marginTop: '6px', display: 'block' }}>
-                ⚠ {anexoError}
-              </span>
-            )}
+            <SeletorAnexos arquivos={anexos} onChange={setAnexos} disabled={createMutation.isPending} inputId="anexo-input" />
           </div>
 
           {referenciasIndisponiveis && !createMutation.isPending && (
@@ -535,7 +414,7 @@ export const AbrirChamado: React.FC = () => {
               type="submit"
               className="btn btn-primary"
               style={{ flexGrow: 1 }}
-              disabled={createMutation.isPending || !!anexoError || referenciasIndisponiveis}
+              disabled={createMutation.isPending || referenciasIndisponiveis}
             >
               {createMutation.isPending ? 'Enviando chamado...' : 'Enviar Chamado'}
             </button>

@@ -97,3 +97,6 @@ export type HistoryTypeType = z.infer<typeof HistoryTypeEnum>;
 export type FalhaReferenciaInput = z.infer<typeof falhaReferenciaSchema>;
 export type ConjuntoReferencia = z.infer<typeof ConjuntoReferenciaEnum>;
 export type ClassificarUrgenciaInput = z.infer<typeof classificarUrgenciaSchema>;
+
+// Anexos (E2): tipos, limites e lotes, fonte única para backend e frontend.
+export * from './schemas/anexo.js';

@@ -1,13 +1,12 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
-import { randomUUID } from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { authRequired, requirePasswordChange, requireRole } from '../middleware/auth.js';
 import { scopeWhere, inRoleScope, canViewTicket, serviceAccessError } from '../lib/rbac.js';
 import { validateTransition } from '../lib/workflow.js';
 import { NotificationService } from '../services/notification.js';
-import { uploadFile, deleteFile, extractGcsPath } from '../lib/storage.js';
-import { validateAttachment } from '../lib/attachment.js';
+import { armazenamentoConfigurado } from '../lib/storage.js';
+import { AnexoErro, lerMultipart, validarArquivos, enviarAnexos, apagarAnexos } from '../lib/attachment.js';
 import { resolveLocal, buildTicketTitulo } from '../lib/local.js';
 import { resolvePendenciaMotivo, listPendenciaMotivos } from '../lib/pendencia.js';
 import {
@@ -19,7 +18,25 @@ import {
   updateTicketLocalSchema,
   classificarUrgenciaSchema,
   URGENCIA_A_CLASSIFICAR,
+  AnexoOrigemEnum,
 } from '@helpdesk/shared';
+
+const MSG_ARMAZENAMENTO_AUSENTE = 'Configuração de armazenamento ausente (GCS_BUCKET_NAME).';
+
+/** Anexos no detalhe: ordem de envio, com o autor. */
+const ANEXOS_INCLUDE = {
+  orderBy: { criadoEm: 'asc' as const },
+  select: {
+    id: true, origem: true, url: true, nome: true, tipo: true, tamanho: true, criadoEm: true,
+    enviadoPor: { select: { id: true, nome: true } },
+  },
+};
+
+/** Tira do payload as colunas de anexo legadas (só existem para a migração da E2). */
+function semAnexoLegado<T extends { anexoUrl?: unknown; anexoNome?: unknown; anexoTipo?: unknown; anexoTamanho?: unknown }>(t: T) {
+  const { anexoUrl: _u, anexoNome: _n, anexoTipo: _t, anexoTamanho: _s, ...resto } = t;
+  return resto;
+}
 
 
 export async function ticketRoutes(fastify: FastifyInstance) {
@@ -29,41 +46,26 @@ export async function ticketRoutes(fastify: FastifyInstance) {
     { preHandler: [authRequired, requirePasswordChange] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const user = request.user!;
-      const bucketName = process.env.GCS_BUCKET_NAME;
-
-      // Parsear multipart/form-data
-      const parts = request.parts();
-      const fields: Record<string, string> = {};
-      let fileBuffer: Buffer | null = null;
-      let fileName = '';
-      let fileMime = '';
-      let fileSize = 0;
-
-      for await (const part of parts) {
-        if (part.type === 'file') {
-          const chunks: Buffer[] = [];
-          for await (const chunk of part.file) {
-            chunks.push(chunk);
-          }
-          fileBuffer = Buffer.concat(chunks);
-          fileSize = fileBuffer.length;
-          fileName = part.filename || '';
-          fileMime = part.mimetype || '';
-        } else {
-          fields[part.fieldname] = part.value as string;
-        }
+      let campos: Record<string, string>;
+      let arquivos: Awaited<ReturnType<typeof lerMultipart>>['arquivos'];
+      try {
+        ({ campos, arquivos } = await lerMultipart(request));
+        validarArquivos(arquivos);
+      } catch (err) {
+        if (err instanceof AnexoErro) return reply.status(err.status).send({ error: err.message });
+        throw err;
       }
 
       // Converter campos numéricos
       const rawData = {
-        local: fields['local'],
-        descricao: fields['descricao'],
-        sectorId: fields['sectorId'] ? parseInt(fields['sectorId'], 10) : undefined,
-        problemTypeId: fields['problemTypeId'] ? parseInt(fields['problemTypeId'], 10) : undefined,
+        local: campos['local'],
+        descricao: campos['descricao'],
+        sectorId: campos['sectorId'] ? parseInt(campos['sectorId'], 10) : undefined,
+        problemTypeId: campos['problemTypeId'] ? parseInt(campos['problemTypeId'], 10) : undefined,
         // O Solicitante não classifica a urgência (MEL-01): o valor enviado por ele é
         // desconsiderado, e não recusado, para não quebrar uma aba aberta com o frontend
         // antigo durante o deploy. Para os demais perfis é opcional; vazio = "A classificar".
-        urgencia: user.role === 'SOLICITANTE' ? undefined : fields['urgencia'] || undefined,
+        urgencia: user.role === 'SOLICITANTE' ? undefined : campos['urgencia'] || undefined,
       };
 
       // Validar campos via Zod (schema compartilhado)
@@ -75,8 +77,11 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const { local: localInformado, descricao, sectorId, problemTypeId } = parseResult.data;
       const urgencia = parseResult.data.urgencia ?? null;
 
-      // O título não vem do cliente: o servidor o compõe a partir do Tipo de Problema
-      // e do local, para as duas variantes de criação (com e sem anexo).
+      if (arquivos.length > 0 && !armazenamentoConfigurado()) {
+        return reply.status(500).send({ error: MSG_ARMAZENAMENTO_AUSENTE });
+      }
+
+      // O título não vem do cliente: o servidor o compõe a partir do Tipo de Problema e do local.
       const problemType = await prisma.problemType.findUnique({
         where: { id: problemTypeId },
         select: { nome: true },
@@ -88,80 +93,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const local = await resolveLocal(localInformado, user.unidadeId);
       const titulo = buildTicketTitulo(problemType.nome, local);
 
-      // Validar e fazer upload do anexo (se fornecido)
-      let anexoUrl: string | null = null;
-      let anexoNome: string | null = null;
-      let anexoTipo: string | null = null;
-      let anexoTamanho: number | null = null;
-
-      if (fileBuffer && fileBuffer.length > 0) {
-        // Validar tipo e tamanho
-        const validation = validateAttachment(fileName, fileMime, fileSize);
-        if (!validation.valid) {
-          return reply.status(400).send({ error: validation.error });
-        }
-
-        if (!bucketName) {
-          return reply.status(500).send({ error: 'Configuração de armazenamento ausente (GCS_BUCKET_NAME).' });
-        }
-
-        // Criar ticket provisoriamente para obter o ID (necessário para o path do GCS)
-        // Usamos uma transação: criar ticket, fazer upload, atualizar campos de anexo
-        const tempTicket = await prisma.ticket.create({
-          data: {
-            titulo,
-            local,
-            descricao,
-            sectorId,
-            problemTypeId,
-            urgencia,
-            solicitanteId: user.id,
-            unidadeId: user.unidadeId,
-            status: 'ABERTO',
-          },
-        });
-
-        const uuid = randomUUID();
-        const filePath = `tickets/${tempTicket.id}/${uuid}-${fileName}`;
-
-        try {
-          anexoUrl = await uploadFile(bucketName, filePath, fileBuffer, fileMime);
-          anexoNome = fileName;
-          anexoTipo = fileMime;
-          anexoTamanho = fileSize;
-        } catch (uploadErr) {
-          // Se o upload falhar, desfazer a criação do ticket
-          await prisma.ticket.delete({ where: { id: tempTicket.id } });
-          fastify.log.error(uploadErr);
-          return reply.status(502).send({ error: 'Falha ao fazer upload do anexo. Tente novamente.' });
-        }
-
-        // Atualizar ticket com campos de anexo
-        const ticket = await prisma.ticket.update({
-          where: { id: tempTicket.id },
-          data: { anexoUrl, anexoNome, anexoTipo, anexoTamanho },
-        });
-
-        // Registrar no histórico
-        await prisma.ticketHistory.create({
-          data: {
-            ticketId: ticket.id,
-            type: 'ABERTURA',
-            content: { local, descricao, sectorId, problemTypeId, urgencia },
-            authorId: user.id,
-          },
-        });
-
-        return reply.status(201).send({
-          id: ticket.id,
-          numero: ticket.numero.toString(),
-          status: ticket.status,
-          criadoEm: ticket.criadoEm,
-          message: 'Chamado criado com sucesso!',
-        });
-      }
-
-      // Sem anexo — fluxo original
+      // O chamado nasce antes dos anexos: o id compõe o caminho dos objetos. Se o envio falhar,
+      // os arquivos já enviados e o chamado são desfeitos (nada fica pela metade).
       const ticket = await prisma.ticket.create({
         data: {
           titulo,
@@ -176,11 +109,27 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         },
       });
 
+      if (arquivos.length > 0) {
+        try {
+          const enviados = await enviarAnexos(ticket.id, arquivos);
+          await prisma.ticketAttachment.createMany({
+            data: enviados.map((a) => ({ ...a, ticketId: ticket.id, origem: 'ABERTURA' as const, enviadoPorId: user.id })),
+          });
+        } catch (err) {
+          await prisma.ticket.delete({ where: { id: ticket.id } });
+          if (err instanceof AnexoErro) return reply.status(err.status).send({ error: err.message });
+          throw err;
+        }
+      }
+
       await prisma.ticketHistory.create({
         data: {
           ticketId: ticket.id,
           type: 'ABERTURA',
-          content: { local, descricao, sectorId, problemTypeId, urgencia },
+          content: {
+            local, descricao, sectorId, problemTypeId, urgencia,
+            ...(arquivos.length > 0 ? { anexos: arquivos.map((a) => a.nome) } : {}),
+          },
           authorId: user.id,
         },
       });
@@ -280,7 +229,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
             select: { id: true, nome: true },
           },
           _count: {
-            select: { history: true },
+            select: { history: true, anexos: true },
           },
         },
         orderBy: { criadoEm: 'desc' },
@@ -289,8 +238,9 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       });
 
       const formattedData = tickets.map((t) => ({
-        ...t,
+        ...semAnexoLegado(t),
         numero: t.numero.toString(),
+        anexosCount: t._count.anexos,
       }));
 
       reply.header('X-Total-Count', total.toString());
@@ -466,6 +416,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
           _count: {
             select: { history: true },
           },
+          anexos: ANEXOS_INCLUDE,
         },
       });
 
@@ -481,7 +432,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       }
 
       return reply.send({
-        ...ticket,
+        ...semAnexoLegado(ticket),
         numero: ticket.numero.toString(),
       });
     }
@@ -526,144 +477,150 @@ export async function ticketRoutes(fastify: FastifyInstance) {
     }
   );
 
-  // 5b. Substituir Anexo (PATCH /api/tickets/:id/anexo)
-  fastify.patch<{ Params: { id: string } }>(
-    '/api/tickets/:id/anexo',
+  // 5b. Acrescentar anexos (POST /api/tickets/:id/anexos) — MEL-02 e MEL-05.
+  // Origem ABERTURA: só quem abriu o chamado, até o fechamento.
+  // Origem CONCLUSAO (comprovação): a equipe com direito de atendimento — o Técnico só se for o
+  // atribuído —, com o chamado Em Andamento, Pendente ou Resolvido.
+  fastify.post<{ Params: { id: string } }>(
+    '/api/tickets/:id/anexos',
     { preHandler: [authRequired, requirePasswordChange] },
     async (request, reply) => {
       const id = parseInt(request.params.id);
       if (isNaN(id)) return reply.status(400).send({ error: 'ID inválido' });
-
       const user = request.user!;
-      const bucketName = process.env.GCS_BUCKET_NAME;
 
       const ticket = await prisma.ticket.findUnique({ where: { id } });
-      if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
-
-      if (!canViewTicket(user, ticket)) {
+      if (!ticket || !canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
-      // Apenas o solicitante pode substituir o anexo
-      if (ticket.solicitanteId !== user.id) {
-        return reply.status(403).send({ error: 'Apenas o solicitante pode alterar o anexo' });
+      let campos: Record<string, string>;
+      let arquivos: Awaited<ReturnType<typeof lerMultipart>>['arquivos'];
+      try {
+        ({ campos, arquivos } = await lerMultipart(request));
+      } catch (err) {
+        if (err instanceof AnexoErro) return reply.status(err.status).send({ error: err.message });
+        throw err;
       }
 
-      if (!bucketName) {
-        return reply.status(500).send({ error: 'Configuração de armazenamento ausente (GCS_BUCKET_NAME).' });
+      const origemParse = AnexoOrigemEnum.safeParse(campos['origem'] ?? 'ABERTURA');
+      if (!origemParse.success) {
+        return reply.status(400).send({ error: 'Origem inválida: use ABERTURA ou CONCLUSAO' });
       }
+      const origem = origemParse.data;
 
-      // Parsear arquivo do multipart
-      const parts = request.parts();
-      let fileBuffer: Buffer | null = null;
-      let fileName = '';
-      let fileMime = '';
-      let fileSize = 0;
-
-      for await (const part of parts) {
-        if (part.type === 'file') {
-          const chunks: Buffer[] = [];
-          for await (const chunk of part.file) {
-            chunks.push(chunk);
-          }
-          fileBuffer = Buffer.concat(chunks);
-          fileSize = fileBuffer.length;
-          fileName = part.filename || '';
-          fileMime = part.mimetype || '';
+      if (origem === 'ABERTURA') {
+        if (ticket.solicitanteId !== user.id) {
+          return reply.status(403).send({ error: 'Apenas quem abriu o chamado anexa arquivos à abertura.' });
+        }
+        if (ticket.status === 'FECHADO') {
+          return reply.status(422).send({ error: 'Não é possível anexar arquivos a um chamado fechado. Reabra-o primeiro.' });
+        }
+      } else {
+        const podeComprovar =
+          inRoleScope(user, ticket) && (user.role !== 'TECNICO' || ticket.tecnicoId === user.id);
+        if (!podeComprovar) {
+          return reply.status(403).send({ error: 'A comprovação é anexada pela equipe que atende o chamado.' });
+        }
+        if (!['EM_ANDAMENTO', 'AGUARDANDO', 'RESOLVIDO'].includes(ticket.status)) {
+          return reply.status(422).send({ error: 'A comprovação pode ser anexada com o chamado Em Andamento, Pendente ou Resolvido.' });
         }
       }
 
-      if (!fileBuffer || fileBuffer.length === 0) {
-        return reply.status(400).send({ error: 'Nenhum arquivo enviado.' });
+      if (arquivos.length === 0) {
+        return reply.status(400).send({ error: 'Selecione ao menos um arquivo.' });
+      }
+      try {
+        validarArquivos(arquivos);
+      } catch (err) {
+        if (err instanceof AnexoErro) return reply.status(err.status).send({ error: err.message });
+        throw err;
+      }
+      if (!armazenamentoConfigurado()) {
+        return reply.status(500).send({ error: MSG_ARMAZENAMENTO_AUSENTE });
       }
 
-      const validation = validateAttachment(fileName, fileMime, fileSize);
-      if (!validation.valid) {
-        return reply.status(400).send({ error: validation.error });
+      let enviados;
+      try {
+        enviados = await enviarAnexos(id, arquivos);
+      } catch (err) {
+        if (err instanceof AnexoErro) {
+          fastify.log.error(err);
+          return reply.status(err.status).send({ error: err.message });
+        }
+        throw err;
       }
 
-      // Deletar arquivo antigo do GCS (se existir)
-      if (ticket.anexoUrl) {
-        const oldPath = extractGcsPath(ticket.anexoUrl, bucketName);
-        await deleteFile(bucketName, oldPath);
-      }
+      const nomes = enviados.map((a) => a.nome).join(', ');
+      const criados = await prisma.$transaction([
+        ...enviados.map((a) =>
+          prisma.ticketAttachment.create({
+            data: { ...a, ticketId: id, origem, enviadoPorId: user.id },
+            select: ANEXOS_INCLUDE.select,
+          }),
+        ),
+        prisma.ticketHistory.create({
+          data: {
+            ticketId: id,
+            type: 'EDICAO',
+            content: { campo: 'anexos', origem, de: null, para: nomes, editadoPor: user.nome },
+            authorId: user.id,
+          },
+        }),
+      ]);
 
-      // Upload do novo arquivo
-      const uuid = randomUUID();
-      const filePath = `tickets/${id}/${uuid}-${fileName}`;
-      const anexoUrl = await uploadFile(bucketName, filePath, fileBuffer, fileMime);
-
-      const updated = await prisma.ticket.update({
-        where: { id },
-        data: {
-          anexoUrl,
-          anexoNome: fileName,
-          anexoTipo: fileMime,
-          anexoTamanho: fileSize,
-        },
-      });
-
-      return reply.send({
-        id: updated.id,
-        anexoUrl: updated.anexoUrl,
-        anexoNome: updated.anexoNome,
-        anexoTipo: updated.anexoTipo,
-        anexoTamanho: updated.anexoTamanho,
-        message: 'Anexo substituído com sucesso!',
+      return reply.status(201).send({
+        anexos: criados.slice(0, enviados.length),
+        message: origem === 'CONCLUSAO' ? 'Comprovação anexada.' : 'Anexos adicionados.',
       });
     }
   );
 
-  // 5c. Remover Anexo (DELETE /api/tickets/:id/anexo)
-  fastify.delete<{ Params: { id: string } }>(
-    '/api/tickets/:id/anexo',
+  // 5c. Remover um anexo (DELETE /api/tickets/:id/anexos/:anexoId) — só quem o enviou, até o fechamento.
+  fastify.delete<{ Params: { id: string; anexoId: string } }>(
+    '/api/tickets/:id/anexos/:anexoId',
     { preHandler: [authRequired, requirePasswordChange] },
     async (request, reply) => {
       const id = parseInt(request.params.id);
-      if (isNaN(id)) return reply.status(400).send({ error: 'ID inválido' });
-
+      const anexoId = parseInt(request.params.anexoId);
+      if (isNaN(id) || isNaN(anexoId)) return reply.status(400).send({ error: 'ID inválido' });
       const user = request.user!;
-      const bucketName = process.env.GCS_BUCKET_NAME;
 
       const ticket = await prisma.ticket.findUnique({ where: { id } });
-      if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
-
-      if (!canViewTicket(user, ticket)) {
+      if (!ticket || !canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
-      // Apenas o solicitante pode remover o anexo
-      if (ticket.solicitanteId !== user.id) {
-        return reply.status(403).send({ error: 'Apenas o solicitante pode alterar o anexo' });
+      const anexo = await prisma.ticketAttachment.findFirst({ where: { id: anexoId, ticketId: id } });
+      if (!anexo) return reply.status(404).send({ error: 'Anexo não encontrado' });
+
+      if (anexo.enviadoPorId !== user.id) {
+        return reply.status(403).send({ error: 'Só quem enviou o arquivo pode removê-lo.' });
+      }
+      if (ticket.status === 'FECHADO') {
+        return reply.status(422).send({ error: 'Não é possível remover anexos de um chamado fechado.' });
       }
 
-      if (!ticket.anexoUrl) {
-        return reply.status(404).send({ error: 'Este chamado não possui anexo' });
-      }
+      await prisma.$transaction([
+        prisma.ticketAttachment.delete({ where: { id: anexoId } }),
+        prisma.ticketHistory.create({
+          data: {
+            ticketId: id,
+            type: 'EDICAO',
+            content: { campo: 'anexos', origem: anexo.origem, de: anexo.nome, para: null, editadoPor: user.nome },
+            authorId: user.id,
+          },
+        }),
+      ]);
+      // O objeto é apagado depois do registro: uma falha aqui deixa só um arquivo órfão no bucket,
+      // nunca um anexo listado que não abre.
+      await apagarAnexos([anexo.url]);
 
-      // Deletar do GCS
-      if (bucketName) {
-        const filePath = extractGcsPath(ticket.anexoUrl, bucketName);
-        await deleteFile(bucketName, filePath);
-      }
-
-      // Limpar campos no banco
-      await prisma.ticket.update({
-        where: { id },
-        data: {
-          anexoUrl: null,
-          anexoNome: null,
-          anexoTipo: null,
-          anexoTamanho: null,
-        },
-      });
-
-      return reply.send({ message: 'Anexo removido com sucesso!' });
+      return reply.send({ message: 'Anexo removido.' });
     }
   );
 
   // 6. Auto-atribuição de Chamado (Técnico assume)
-
   fastify.patch<{ Params: { id: string } }>(
     '/api/tickets/:id/assign',
     { preHandler: [authRequired, requirePasswordChange, requireRole(['TECNICO', 'GESTOR', 'DIRETOR'])] },

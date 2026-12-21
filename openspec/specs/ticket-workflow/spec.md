@@ -8,15 +8,19 @@ TBD
 ## Requirements
 
 ### Requirement: Fechamento com pesquisa de satisfação
-O sistema SHALL exigir que o Solicitante avalie o atendimento antes de concluir o fechamento. Ao acionar "Fechar Chamado" em um chamado "Resolvido", o sistema DEVE apresentar a tela de pesquisa de satisfação (1 a 5 estrelas). O fechamento só DEVE ser concluído após a seleção de uma nota.
+O sistema SHALL exigir que quem abriu o chamado avalie o atendimento antes de concluir o fechamento, qualquer que seja o seu perfil. Ao acionar "Fechar Chamado" em um chamado "Resolvido", o sistema DEVE apresentar a tela de pesquisa de satisfação (1 a 5 estrelas). O fechamento só DEVE ser concluído após a seleção de uma nota. Para quem abriu o chamado, a interface NÃO DEVE oferecer o fechamento sem avaliação.
 
 #### Scenario: Solicitante fecha com avaliação
 - **WHEN** o Solicitante acessa um chamado "Resolvido", aciona "Fechar Chamado", seleciona 4 estrelas e confirma
 - **THEN** o chamado transita para "Fechado", a nota é registrada, e o chamado não pode mais ser alterado diretamente
 
 #### Scenario: Fechamento administrativo por Gestor ou Diretor
-- **WHEN** um Gestor de TI ou Diretor aciona "Fechar Chamado" em um chamado "Resolvido" de sua Unidade
+- **WHEN** um Gestor de TI ou Diretor aciona "Fechar Chamado" em um chamado "Resolvido" de sua Unidade, aberto por outra pessoa
 - **THEN** o chamado transita para "Fechado" sem acionar a pesquisa de satisfação, e a ação é registrada no histórico
+
+#### Scenario: Gestor fecha e avalia o chamado que abriu
+- **WHEN** um Gestor acessa um chamado "Resolvido" que ele mesmo abriu
+- **THEN** a interface oferece "Fechar Chamado" com a pesquisa de satisfação e não oferece o fechamento sem avaliação
 
 ### Requirement: Reabertura de chamado fechado
 O sistema SHALL permitir a reabertura de chamados "Fechados" exclusivamente pela ação explícita "Reabrir Chamado", com registro obrigatório do motivo. A reabertura DEVE transitar o chamado para o status "Reaberto" e disponibilizá-lo na fila comum da Unidade.
@@ -56,7 +60,7 @@ O sistema SHALL registrar na linha do tempo do chamado um evento do tipo `EDICAO
 
 O tipo `EDICAO` SHALL existir de forma consistente no enum do banco de dados, no enum compartilhado de validação e na apresentação da linha do tempo, e SHALL ser apresentado com rótulo e ícone próprios — nunca no tratamento padrão de tipo desconhecido.
 
-Nesta capacidade, o único campo que produz evento de edição é a localidade do chamado.
+Nesta capacidade, os campos que produzem evento de edição são a localidade e a urgência do chamado. Uma urgência anterior vazia SHALL ser apresentada como "A classificar".
 
 #### Scenario: Correção de localidade registrada
 - **WHEN** a localidade de um chamado é corrigida de "Recepção" para "Sala de Medicação"
@@ -69,6 +73,10 @@ Nesta capacidade, o único campo que produz evento de edição é a localidade d
 #### Scenario: Paridade do enum entre as camadas
 - **WHEN** o tipo `EDICAO` é acrescentado ao enum de tipos de histórico
 - **THEN** ele consta igualmente do schema do banco de dados, do enum compartilhado de validação e do tratamento de apresentação
+
+#### Scenario: Classificação da urgência registrada
+- **WHEN** a urgência de um chamado "A classificar" é definida como "Alta"
+- **THEN** a linha do tempo apresenta um evento de edição da urgência de "A classificar" para "Alta", com o autor e a data/hora
 
 ### Requirement: Máquina de estados do chamado com desvio de pendência
 O sistema SHALL implementar o seguinte ciclo de vida: **Aberto → Em Andamento → Resolvido → Fechado**. O status **"Pendente"** DEVE ser acionável a partir de "Em Andamento" como um desvio, e SHALL retornar a "Em Andamento" **exclusivamente por ação explícita do Técnico responsável** — nenhuma outra interação no chamado, inclusive mensagens do Solicitante, DEVE alterar o status de um chamado Pendente. Chamados "Fechados" PODEM ser reabertos exclusivamente pela ação explícita "Reabrir Chamado", transitando para "Reaberto" e retornando ao ciclo normal (Reaberto → Em Andamento → Resolvido → Fechado).
@@ -145,3 +153,28 @@ O sistema SHALL normalizar a razão informada antes de gravá-la: aparar espaço
 #### Scenario: Espaços internos colapsados em razão nova
 - **WHEN** um Técnico informa "Aguardando   laudo   técnico" e nenhuma razão semelhante existe no Tipo de Ocorrência
 - **THEN** a razão é gravada como "Aguardando laudo técnico"
+
+### Requirement: Classificação da urgência pela equipe
+O sistema SHALL permitir definir ou alterar a urgência (Baixa, Média, Alta ou Crítica) de um chamado ainda não fechado ao técnico atribuído ao chamado e, dentro do seu escopo, ao Gestor, ao Diretor e ao Administrador. O sistema NÃO DEVE permitir voltar uma urgência definida para "A classificar".
+
+O servidor SHALL responder 404 a quem não enxerga o chamado, 403 a quem o enxerga sem ter o direito de classificá-lo (o Solicitante, o Técnico não atribuído ou o autor fora do escopo de atendimento) e recusar a alteração em chamado fechado. Informar a urgência que o chamado já tem NÃO DEVE gerar evento no histórico.
+
+#### Scenario: Técnico atribuído classifica
+- **WHEN** o técnico atribuído define a urgência "Crítica" num chamado "A classificar"
+- **THEN** a urgência passa a "Crítica" e o histórico registra a edição
+
+#### Scenario: Gestor reclassifica no seu escopo
+- **WHEN** um Gestor altera de "Baixa" para "Alta" a urgência de um chamado da sua Unidade e Tipo de Ocorrência
+- **THEN** a urgência passa a "Alta" e o histórico registra a edição
+
+#### Scenario: Técnico não atribuído é recusado
+- **WHEN** um Técnico do escopo do chamado, mas não atribuído a ele, tenta classificar a urgência
+- **THEN** o sistema responde 403 e a urgência não muda
+
+#### Scenario: Solicitante não classifica
+- **WHEN** o Solicitante tenta alterar a urgência do próprio chamado
+- **THEN** o sistema responde 403 e a urgência não muda
+
+#### Scenario: Chamado fechado
+- **WHEN** alguém com o direito tenta alterar a urgência de um chamado "Fechado"
+- **THEN** o sistema recusa a alteração e orienta a reabrir o chamado

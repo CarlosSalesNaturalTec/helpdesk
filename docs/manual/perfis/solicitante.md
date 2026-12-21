@@ -9,7 +9,7 @@ Em **Abrir Chamado**, preencha:
 - **Onde está o problema?** (2 a 60 caracteres) — o local físico da ocorrência, como "Recepção" ou "Sala de Medicação". Ao clicar no campo, o sistema sugere os locais já usados em chamados da sua Unidade; você pode escolher um deles ou digitar um local novo, que passa a valer como sugestão nas próximas aberturas.
 - **Descrição** (10 a 2000 caracteres) do problema.
 - **Tipo de Ocorrência** e **Tipo de Problema** — escolha primeiro o Tipo de Ocorrência; a lista de Tipos de Problema é filtrada de acordo.
-- **Anexo** (opcional) — um único arquivo JPG, PNG, PDF ou DOCX, até 5 MB. Veja [Anexos](../funcionalidades/anexos.md).
+- **Anexos** (opcional) — até 10 arquivos JPG, PNG, PDF, DOC, DOCX, XLS ou XLSX, até 5 MB cada. Veja [Anexos](../funcionalidades/anexos.md).
 
 O chamado é criado no status **Aberto**, aguardando um Técnico assumir.
 
@@ -37,6 +37,12 @@ Errou a sala ao abrir o chamado? Na tela do chamado, clique no lápis ao lado de
 O título do chamado é recomposto automaticamente com o novo local, e a correção fica registrada no histórico, com quem corrigiu, quando, e de qual local para qual. Se já houver um Técnico responsável, ele é avisado — por notificação e por e-mail — de que o lugar mudou, para não se deslocar até o endereço errado.
 
 A correção é possível enquanto o chamado não estiver **Fechado**. Num chamado fechado o lápis não aparece: para alterar qualquer coisa, é preciso reabri-lo antes.
+
+## Acrescentar ou remover anexos
+
+Lembrou de outra foto depois de abrir o chamado? Na tela do chamado, use **+ Adicionar anexos**. Um arquivo enviado por engano pode ser tirado com **🗑 Remover**, que só aparece nos arquivos que você enviou. As duas ações valem até o chamado ser fechado. Veja [Anexos](../funcionalidades/anexos.md).
+
+A seção **Comprovação**, quando aparece, traz os arquivos que a equipe anexou para comprovar o serviço (foto do reparo, laudo, ordem de serviço).
 
 ## Responder mensagens
 
