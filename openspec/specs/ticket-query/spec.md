@@ -1,4 +1,7 @@
-# Delta Spec: ticket-query
+# Spec: ticket-query
+
+## Purpose
+Consulta de chamados pela API: dados relacionais e campos de anexo retornados na listagem e no detalhe.
 
 ## Requirements
 
