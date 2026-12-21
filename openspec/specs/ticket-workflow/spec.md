@@ -60,7 +60,7 @@ O sistema SHALL registrar na linha do tempo do chamado um evento do tipo `EDICAO
 
 O tipo `EDICAO` SHALL existir de forma consistente no enum do banco de dados, no enum compartilhado de validação e na apresentação da linha do tempo, e SHALL ser apresentado com rótulo e ícone próprios — nunca no tratamento padrão de tipo desconhecido.
 
-Nesta capacidade, os campos que produzem evento de edição são a localidade e a urgência do chamado. Uma urgência anterior vazia SHALL ser apresentada como "A classificar".
+Nesta capacidade, os campos que produzem evento de edição são a localidade, a urgência e os anexos do chamado. Uma urgência anterior vazia SHALL ser apresentada como "A classificar". Para anexos acrescentados ou removidos depois da abertura, o evento SHALL informar a origem (abertura ou comprovação) e os nomes dos arquivos: no acréscimo, sem valor anterior; na remoção, sem valor novo.
 
 #### Scenario: Correção de localidade registrada
 - **WHEN** a localidade de um chamado é corrigida de "Recepção" para "Sala de Medicação"
@@ -77,6 +77,14 @@ Nesta capacidade, os campos que produzem evento de edição são a localidade e 
 #### Scenario: Classificação da urgência registrada
 - **WHEN** a urgência de um chamado "A classificar" é definida como "Alta"
 - **THEN** a linha do tempo apresenta um evento de edição da urgência de "A classificar" para "Alta", com o autor e a data/hora
+
+#### Scenario: Comprovação anexada registrada
+- **WHEN** o Técnico atribuído anexa "foto-reparo.jpg" e "os-assinada.pdf" como comprovação
+- **THEN** a linha do tempo apresenta um evento de edição "Comprovação anexada" com os nomes dos dois arquivos, o autor e a data/hora
+
+#### Scenario: Remoção de anexo registrada
+- **WHEN** o Solicitante remove o anexo "foto-errada.jpg" que havia enviado
+- **THEN** a linha do tempo apresenta um evento de edição "Anexo removido" com o nome do arquivo, o autor e a data/hora
 
 ### Requirement: Máquina de estados do chamado com desvio de pendência
 O sistema SHALL implementar o seguinte ciclo de vida: **Aberto → Em Andamento → Resolvido → Fechado**. O status **"Pendente"** DEVE ser acionável a partir de "Em Andamento" como um desvio, e SHALL retornar a "Em Andamento" **exclusivamente por ação explícita do Técnico responsável** — nenhuma outra interação no chamado, inclusive mensagens do Solicitante, DEVE alterar o status de um chamado Pendente. Chamados "Fechados" PODEM ser reabertos exclusivamente pela ação explícita "Reabrir Chamado", transitando para "Reaberto" e retornando ao ciclo normal (Reaberto → Em Andamento → Resolvido → Fechado).
