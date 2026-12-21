@@ -2,15 +2,15 @@
 
 ## 1. Banco e schema compartilhado
 
-- [ ] 1.1 Tornar `Ticket.urgencia` anulável no `prisma/schema.prisma` e gerar a migration (`DROP NOT NULL`) (D1); verificar com `npx prisma migrate dev` aplicando sem erro e com os chamados existentes mantendo a urgência
-- [ ] 1.2 Em `shared`: `createTicketSchema.urgencia` opcional, schema da classificação (`{ urgencia }` sem nulo), `ticketQuerySchema.urgencia` aceitando `A_CLASSIFICAR`, e `URGENCIA_LABELS` + `urgenciaLabel()` como fonte única de rótulos (D1, D3, D7); verificar com `npm run build --workspace=shared`
+- [x] 1.1 Tornar `Ticket.urgencia` anulável no `prisma/schema.prisma` e gerar a migration (`DROP NOT NULL`) (D1); verificar com `npx prisma migrate dev` aplicando sem erro e com os chamados existentes mantendo a urgência
+- [x] 1.2 Em `shared`: `createTicketSchema.urgencia` opcional, schema da classificação (`{ urgencia }` sem nulo), `ticketQuerySchema.urgencia` aceitando `A_CLASSIFICAR`, e `URGENCIA_LABELS` + `urgenciaLabel()` como fonte única de rótulos (D1, D3, D7); verificar com `npm run build --workspace=shared`
 
 ## 2. Backend
 
-- [ ] 2.1 Criar `inRoleScope()` e `canViewTicket()` em `backend/src/lib/rbac.ts` e aplicá-los a cada rota por chamado conforme a tabela do D4; verificar com um script `tsx` de fumaça (`backend/src/test-autoria-urgencia.ts`): um Técnico de Tecnologia vê, conversa e fecha o chamado que abriu na Manutenção, mas recebe recusa ao assumir, mudar status ou classificar, e continua recebendo 404 nos chamados de Manutenção abertos por outros
-- [ ] 2.2 Na criação, desconsiderar a urgência do Solicitante e aceitar a urgência opcional dos demais perfis, gravando `urgencia: null` no conteúdo do `ABERTURA` quando ausente (D2); verificar no mesmo script os dois casos e os dois caminhos de criação (com e sem anexo)
-- [ ] 2.3 Na listagem, implementar `meus=true` (sem `scopeWhere()`) e o filtro `A_CLASSIFICAR` (D5, D7); verificar no script que "meus" traz só os chamados do autor e que a fila do Técnico não muda
-- [ ] 2.4 Criar `PATCH /api/tickets/:id/urgencia` com as recusas e o `EDICAO` do D3; verificar no script: 200 para o técnico atribuído e o Gestor; 403 para o Técnico não atribuído, o Solicitante e o autor fora do escopo; 404 fora da visão; 422 em fechado; nenhum evento quando o valor não muda
+- [x] 2.1 Criar `inRoleScope()` e `canViewTicket()` em `backend/src/lib/rbac.ts` e aplicá-los a cada rota por chamado conforme a tabela do D4; verificar com um script `tsx` de fumaça (`backend/src/test-autoria-urgencia.ts`): um Técnico de Tecnologia vê, conversa e fecha o chamado que abriu na Manutenção, mas recebe recusa ao assumir, mudar status ou classificar, e continua recebendo 404 nos chamados de Manutenção abertos por outros
+- [x] 2.2 Na criação, desconsiderar a urgência do Solicitante e aceitar a urgência opcional dos demais perfis, gravando `urgencia: null` no conteúdo do `ABERTURA` quando ausente (D2); verificar no mesmo script os dois casos e os dois caminhos de criação (com e sem anexo)
+- [x] 2.3 Na listagem, implementar `meus=true` (sem `scopeWhere()`) e o filtro `A_CLASSIFICAR` (D5, D7); verificar no script que "meus" traz só os chamados do autor e que a fila do Técnico não muda
+- [x] 2.4 Criar `PATCH /api/tickets/:id/urgencia` com as recusas e o `EDICAO` do D3; verificar no script: 200 para o técnico atribuído e o Gestor; 403 para o Técnico não atribuído, o Solicitante e o autor fora do escopo; 404 fora da visão; 422 em fechado; nenhum evento quando o valor não muda
 - [ ] 2.5 Em `reports.ts`, usar `urgenciaLabel()` na lista do PDF e rotular o `NULL` da distribuição por prioridade como "A classificar" (D8); verificar com `GET /api/reports/metrics?dimensao=prioridade` e gerando um PDF com chamado não classificado
 
 ## 3. Frontend

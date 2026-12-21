@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { randomUUID } from 'crypto';
 import { prisma } from '../lib/prisma.js';
 import { authRequired, requirePasswordChange, requireRole } from '../middleware/auth.js';
-import { unitFilter, sectorFilter, scopeWhere } from '../lib/rbac.js';
+import { scopeWhere, inRoleScope, canViewTicket, serviceAccessError } from '../lib/rbac.js';
 import { validateTransition } from '../lib/workflow.js';
 import { NotificationService } from '../services/notification.js';
 import { uploadFile, deleteFile, extractGcsPath } from '../lib/storage.js';
@@ -17,6 +17,8 @@ import {
   satisfactionSchema,
   ticketQuerySchema,
   updateTicketLocalSchema,
+  classificarUrgenciaSchema,
+  URGENCIA_A_CLASSIFICAR,
 } from '@helpdesk/shared';
 
 
@@ -58,7 +60,10 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         descricao: fields['descricao'],
         sectorId: fields['sectorId'] ? parseInt(fields['sectorId'], 10) : undefined,
         problemTypeId: fields['problemTypeId'] ? parseInt(fields['problemTypeId'], 10) : undefined,
-        urgencia: fields['urgencia'],
+        // O Solicitante não classifica a urgência (MEL-01): o valor enviado por ele é
+        // desconsiderado, e não recusado, para não quebrar uma aba aberta com o frontend
+        // antigo durante o deploy. Para os demais perfis é opcional; vazio = "A classificar".
+        urgencia: user.role === 'SOLICITANTE' ? undefined : fields['urgencia'] || undefined,
       };
 
       // Validar campos via Zod (schema compartilhado)
@@ -67,7 +72,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: parseResult.error.format() });
       }
 
-      const { local: localInformado, descricao, sectorId, problemTypeId, urgencia } = parseResult.data;
+      const { local: localInformado, descricao, sectorId, problemTypeId } = parseResult.data;
+      const urgencia = parseResult.data.urgencia ?? null;
 
       // O título não vem do cliente: o servidor o compõe a partir do Tipo de Problema
       // e do local, para as duas variantes de criação (com e sem anexo).
@@ -199,7 +205,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: queryParse.error.format() });
       }
 
-      const { search, status, urgencia, unidadeId, page, limit, sectorId, problemTypeId } = queryParse.data;
+      const { search, status, urgencia, meus, unidadeId, page, limit, sectorId, problemTypeId } = queryParse.data;
       const user = request.user!;
 
       let whereClause: any = {};
@@ -209,7 +215,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         whereClause.status = status.length === 1 ? status[0] : { in: status };
       }
       if (urgencia) {
-        whereClause.urgencia = urgencia;
+        // "A classificar" é a urgência ainda vazia (MEL-01).
+        whereClause.urgencia = urgencia === URGENCIA_A_CLASSIFICAR ? null : urgencia;
       }
 
       // Filtros adicionais. unidadeId do query só é honrado para Admin (espelha dashboard.ts);
@@ -226,7 +233,10 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       // Escopo por papel aplicado POR ÚLTIMO: nenhum parâmetro do query pode sobrescrever
       // a Unidade/Tipo de Ocorrência derivados de scopeWhere(user).
-      if (user.role === 'SOLICITANTE') {
+      // "Meus Chamados" (MEL-06) troca o escopo pela autoria: só o que o próprio usuário abriu,
+      // em qualquer Tipo de Ocorrência. Nunca soma os dois — a fila de atendimento continua
+      // sendo só scopeWhere(), e os chamados que o usuário abriu fora dela ficam aqui.
+      if (user.role === 'SOLICITANTE' || meus) {
         whereClause.solicitanteId = user.id;
       } else {
         Object.assign(whereClause, scopeWhere(user));
@@ -402,8 +412,12 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       const user = request.user!;
       // Mesmo escopo da reatribuição: Gestor só enxerga chamados da própria área
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      const acesso = serviceAccessError(user, ticket);
+      if (acesso === 404) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (acesso === 403) {
+        return reply.status(403).send({ error: 'Esta ação é da equipe que atende o chamado.' });
       }
 
       const candidatos = await prisma.user.findMany({
@@ -461,10 +475,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       // Validar escopo de visualização
       const user = request.user!;
-      if (user.role === 'SOLICITANTE' && ticket.solicitanteId !== user.id) {
-        return reply.status(404).send({ error: 'Chamado não encontrado' });
-      }
-      if (user.role !== 'SOLICITANTE' && (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId))) {
+      // Quem abriu vê o chamado mesmo fora do seu escopo de atendimento (MEL-06).
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
@@ -495,10 +507,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       // Validar escopo de visualização
       const user = request.user!;
-      if (user.role === 'SOLICITANTE' && ticket.solicitanteId !== user.id) {
-        return reply.status(404).send({ error: 'Chamado não encontrado' });
-      }
-      if (user.role !== 'SOLICITANTE' && (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId))) {
+      // Quem abriu vê o chamado mesmo fora do seu escopo de atendimento (MEL-06).
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
@@ -530,7 +540,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const ticket = await prisma.ticket.findUnique({ where: { id } });
       if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
 
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
@@ -618,7 +628,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const ticket = await prisma.ticket.findUnique({ where: { id } });
       if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
 
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
@@ -666,8 +676,12 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       const user = request.user!;
       // Validar escopo de Unidade e Setor (Gestor/Técnico só assumem chamados da sua área)
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      const acesso = serviceAccessError(user, ticket);
+      if (acesso === 404) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (acesso === 403) {
+        return reply.status(403).send({ error: 'Esta ação é da equipe que atende o chamado.' });
       }
 
       // Bloqueio de chamados fechados (Tarefa 6.5)
@@ -754,8 +768,12 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       const user = request.user!;
       // Validar escopo de Unidade e Setor (Gestor só reatribui chamados da sua própria área)
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      const acesso = serviceAccessError(user, ticket);
+      if (acesso === 404) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (acesso === 403) {
+        return reply.status(403).send({ error: 'Esta ação é da equipe que atende o chamado.' });
       }
 
       // Validar se o técnico de destino existe e pertence à mesma Unidade
@@ -857,8 +875,12 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       }
 
       const user = request.user!;
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      const acesso = serviceAccessError(user, ticket);
+      if (acesso === 404) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (acesso === 403) {
+        return reply.status(403).send({ error: 'Esta ação é da equipe que atende o chamado.' });
       }
 
       // Validar transição na máquina de estados (Tarefa 6.1)
@@ -944,7 +966,10 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
 
       const user = request.user!;
-      // Validar que apenas o Solicitante do chamado pode fechar e avaliar (Tarefa 8.1)
+      if (!canViewTicket(user, ticket)) {
+        return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      // Quem abriu o chamado fecha e avalia, qualquer que seja o seu papel (MEL-06)
       if (ticket.solicitanteId !== user.id) {
         return reply.status(403).send({ error: 'Apenas o solicitante deste chamado pode fechá-lo e avaliá-lo.' });
       }
@@ -998,8 +1023,12 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
 
       const user = request.user!;
-      if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      const acesso = serviceAccessError(user, ticket);
+      if (acesso === 404) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (acesso === 403) {
+        return reply.status(403).send({ error: 'Esta ação é da equipe que atende o chamado.' });
       }
 
       if (ticket.status !== 'RESOLVIDO') {
@@ -1061,13 +1090,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       }
 
       const user = request.user!;
-      const isSolicitante = ticket.solicitanteId === user.id;
-      const isUnidadeStaff = ['TECNICO', 'GESTOR', 'DIRETOR'].includes(user.role)
-        && unitFilter(user, ticket.unidadeId)
-        && sectorFilter(user, ticket.sectorId);
-      const isAdmin = user.role === 'ADMIN';
-
-      if (!isSolicitante && !isUnidadeStaff && !isAdmin) {
+      // Reabrem: quem abriu o chamado e a equipe que o tem no escopo.
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
@@ -1127,17 +1151,15 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const user = request.user!;
 
       // Escopo de visão — mesma regra de GET /api/tickets/:id
-      const isSolicitanteDono = ticket.solicitanteId === user.id;
-      if (user.role === 'SOLICITANTE') {
-        if (!isSolicitanteDono) {
-          return reply.status(404).send({ error: 'Chamado não encontrado' });
-        }
-      } else if (!unitFilter(user, ticket.unidadeId) || !sectorFilter(user, ticket.sectorId)) {
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 
-      // Direito de edição dentro do escopo: o Técnico só corrige o que atende.
-      if (user.role === 'TECNICO' && ticket.tecnicoId !== user.id) {
+      // Direito de edição: quem abriu sempre corrige; da equipe, o Técnico só corrige o que
+      // atende, e Gestor/Diretor/Admin corrigem o que está no seu escopo.
+      const podeCorrigirLocal = ticket.solicitanteId === user.id
+        || (inRoleScope(user, ticket) && (user.role !== 'TECNICO' || ticket.tecnicoId === user.id));
+      if (!podeCorrigirLocal) {
         return reply.status(403).send({
           error: 'Apenas o técnico atribuído ao chamado pode corrigir a localidade.',
         });
@@ -1210,6 +1232,89 @@ export async function ticketRoutes(fastify: FastifyInstance) {
     }
   );
 
+  // 11c. Classificar a Urgência (técnico atribuído / Gestor / Diretor / Admin) — MEL-01
+  //
+  // Mesmo padrão de recusas de /local: 404 a quem não vê o chamado; 403 a quem o vê sem o
+  // direito (Solicitante, Técnico não atribuído, autor fora do escopo); 422 em fechado.
+  fastify.patch<{ Params: { id: string } }>(
+    '/api/tickets/:id/urgencia',
+    { preHandler: [authRequired, requirePasswordChange] },
+    async (request, reply) => {
+      const id = parseInt(request.params.id);
+      if (isNaN(id)) return reply.status(400).send({ error: 'ID inválido' });
+
+      const parseResult = classificarUrgenciaSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.status(400).send({ error: parseResult.error.format() });
+      }
+
+      const ticket = await prisma.ticket.findUnique({ where: { id } });
+      if (!ticket) return reply.status(404).send({ error: 'Chamado não encontrado' });
+
+      const user = request.user!;
+      if (!canViewTicket(user, ticket)) {
+        return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+
+      // Classificam: o técnico responsável pelo chamado e, no seu escopo, Gestor, Diretor e
+      // Admin (decisão do cliente para o MEL-01). Autoria não dá esse direito.
+      const podeClassificar = inRoleScope(user, ticket) && (
+        user.role === 'TECNICO' ? ticket.tecnicoId === user.id : user.role !== 'SOLICITANTE'
+      );
+      if (!podeClassificar) {
+        return reply.status(403).send({
+          error: 'Apenas o técnico responsável, o Gestor, o Diretor ou o Administrador podem classificar a urgência.',
+        });
+      }
+
+      if (ticket.status === 'FECHADO') {
+        return reply.status(422).send({
+          error: "Este chamado está fechado. Para continuar, utilize a opção 'Reabrir Chamado'.",
+        });
+      }
+
+      const urgenciaAnterior = ticket.urgencia;
+      const urgenciaNova = parseResult.data.urgencia;
+
+      if (urgenciaNova === urgenciaAnterior) {
+        // Nada mudou: sem evento, para não poluir a linha do tempo.
+        return reply.send({
+          id: ticket.id,
+          numero: ticket.numero.toString(),
+          urgencia: ticket.urgencia,
+          message: 'O chamado já tinha essa urgência.',
+        });
+      }
+
+      const [updatedTicket] = await prisma.$transaction([
+        prisma.ticket.update({
+          where: { id },
+          data: { urgencia: urgenciaNova },
+        }),
+        prisma.ticketHistory.create({
+          data: {
+            ticketId: id,
+            type: 'EDICAO',
+            content: {
+              campo: 'urgencia',
+              de: urgenciaAnterior,
+              para: urgenciaNova,
+              editadoPor: user.nome,
+            },
+            authorId: user.id,
+          },
+        }),
+      ]);
+
+      return reply.send({
+        id: updatedTicket.id,
+        numero: updatedTicket.numero.toString(),
+        urgencia: updatedTicket.urgencia,
+        message: 'Urgência do chamado classificada com sucesso!',
+      });
+    }
+  );
+
   // 12. Enviar Mensagem no Chamado
   fastify.post<{ Params: { id: string } }>(
     '/api/tickets/:id/messages',
@@ -1243,12 +1348,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       const user = request.user!;
       const isSolicitante = ticket.solicitanteId === user.id;
-      const isStaff = ['TECNICO', 'GESTOR', 'DIRETOR'].includes(user.role)
-        && unitFilter(user, ticket.unidadeId)
-        && sectorFilter(user, ticket.sectorId);
-      const isAdmin = user.role === 'ADMIN';
-
-      if (!isSolicitante && !isStaff && !isAdmin) {
+      if (!canViewTicket(user, ticket)) {
         return reply.status(404).send({ error: 'Chamado não encontrado' });
       }
 

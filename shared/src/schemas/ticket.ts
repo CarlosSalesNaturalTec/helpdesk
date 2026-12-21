@@ -74,6 +74,37 @@ export const NivelUrgenciaEnum = z.enum([
 ]);
 
 /**
+ * Urgência ainda não definida pela equipe. No banco é `null`; só existe como valor
+ * nomeado no filtro da listagem e nos rótulos.
+ */
+export const URGENCIA_A_CLASSIFICAR = 'A_CLASSIFICAR' as const;
+export const URGENCIA_A_CLASSIFICAR_LABEL = 'A classificar';
+
+/** Fonte única dos rótulos de urgência (listagem, detalhes, histórico e PDF). */
+export const URGENCIA_LABELS: Record<z.infer<typeof NivelUrgenciaEnum>, string> = {
+  BAIXA: 'Baixa',
+  MEDIA: 'Média',
+  ALTA: 'Alta',
+  CRITICA: 'Crítica',
+};
+
+export function urgenciaLabel(urgencia: string | null | undefined): string {
+  if (!urgencia) return URGENCIA_A_CLASSIFICAR_LABEL;
+  return URGENCIA_LABELS[urgencia as z.infer<typeof NivelUrgenciaEnum>] ?? urgencia;
+}
+
+/** Classe do selo de urgência; "A classificar" tem selo próprio, distinto dos níveis. */
+export function urgenciaBadgeClass(urgencia: string | null | undefined): string {
+  switch (urgencia) {
+    case 'BAIXA': return 'badge-urgencia-baixa';
+    case 'MEDIA': return 'badge-urgencia-media';
+    case 'ALTA': return 'badge-urgencia-alta';
+    case 'CRITICA': return 'badge-urgencia-critica';
+    default: return 'badge-urgencia-a-classificar';
+  }
+}
+
+/**
  * Tipos de evento da linha do tempo do chamado. Precisa ficar em paridade com o enum
  * `HistoryType` do Prisma e com o `switch` de apresentação do frontend — um valor novo
  * que entre só de um lado aparece sem rótulo na linha do tempo.
@@ -110,7 +141,8 @@ export const createTicketSchema = z.object({
     .max(2000, 'A descrição deve ter no máximo 2000 caracteres'),
   sectorId: z.number().int().positive('Setor inválido'),
   problemTypeId: z.number().int().positive('Tipo de problema inválido'),
-  urgencia: NivelUrgenciaEnum,
+  // Opcional: o Solicitante não informa (o servidor desconsidera); os demais perfis podem.
+  urgencia: NivelUrgenciaEnum.optional(),
 });
 
 /** Tetos da Razão da Pendência, compartilhados com o campo da interface. */
@@ -182,7 +214,9 @@ const statusListSchema = z.preprocess((value) => {
 export const ticketQuerySchema = z.object({
   search: z.string().optional(),
   status: statusListSchema,
-  urgencia: NivelUrgenciaEnum.optional(),
+  urgencia: z.union([NivelUrgenciaEnum, z.literal(URGENCIA_A_CLASSIFICAR)]).optional(),
+  /** "Meus Chamados": só os chamados abertos pelo próprio usuário, fora da fila de atendimento. */
+  meus: z.preprocess((v) => v === 'true' || v === '1' || v === true, z.boolean()).optional(),
   unidadeId: z.coerce.number().int().positive().optional(),
   sectorId: z.coerce.number().int().positive().optional(),
   problemTypeId: z.coerce.number().int().positive().optional(),
@@ -196,4 +230,9 @@ export const ticketQuerySchema = z.object({
  */
 export const updateTicketLocalSchema = z.object({
   local: createTicketSchema.shape.local,
+});
+
+/** Classificação da urgência pela equipe. Não aceita nulo: voltar a "A classificar" é non-goal. */
+export const classificarUrgenciaSchema = z.object({
+  urgencia: NivelUrgenciaEnum,
 });

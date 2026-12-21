@@ -105,7 +105,8 @@ model Ticket {
   titulo        String          @db.VarChar(100)
   descricao     String          @db.VarChar(2000)
   local         String?         @db.VarChar(100)
-  urgencia      NivelUrgencia
+  /// Vazio = "A classificar": o Solicitante não escolhe a urgência; a equipe classifica depois.
+  urgencia      NivelUrgencia?
   status        TicketStatus    @default(ABERTO)
   /// Razão da Pendência corrente. Preenchida ao entrar em AGUARDANDO ("Pendente" na
   /// interface) e zerada na retomada: a coluna responde "por que está parado agora".

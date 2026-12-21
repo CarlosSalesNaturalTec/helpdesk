@@ -12,6 +12,12 @@ import {
   satisfactionSchema,
   ticketQuerySchema,
   updateTicketLocalSchema,
+  classificarUrgenciaSchema,
+  URGENCIA_A_CLASSIFICAR,
+  URGENCIA_A_CLASSIFICAR_LABEL,
+  URGENCIA_LABELS,
+  urgenciaLabel,
+  urgenciaBadgeClass,
   TicketStatusEnum,
   NivelUrgenciaEnum,
   HistoryTypeEnum,
@@ -46,6 +52,12 @@ export {
   satisfactionSchema,
   ticketQuerySchema,
   updateTicketLocalSchema,
+  classificarUrgenciaSchema,
+  URGENCIA_A_CLASSIFICAR,
+  URGENCIA_A_CLASSIFICAR_LABEL,
+  URGENCIA_LABELS,
+  urgenciaLabel,
+  urgenciaBadgeClass,
   TicketStatusEnum,
   NivelUrgenciaEnum,
   HistoryTypeEnum,
@@ -84,3 +96,4 @@ export type NivelUrgenciaType = z.infer<typeof NivelUrgenciaEnum>;
 export type HistoryTypeType = z.infer<typeof HistoryTypeEnum>;
 export type FalhaReferenciaInput = z.infer<typeof falhaReferenciaSchema>;
 export type ConjuntoReferencia = z.infer<typeof ConjuntoReferenciaEnum>;
+export type ClassificarUrgenciaInput = z.infer<typeof classificarUrgenciaSchema>;
