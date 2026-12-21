@@ -5,6 +5,7 @@ import { apiClient } from '../api/client.js';
 import { createTicketSchema } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { Link } from 'react-router-dom';
+import { useCodigoFalhaReferencia } from '../lib/falhaReferencia.js';
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'application/pdf',
@@ -16,7 +17,7 @@ const ALLOWED_TYPES_LABEL = 'JPG, PNG, PDF ou DOCX';
  * Ocupa o lugar do seletor quando a sua lista de referência não pôde ser carregada.
  * Mantém o erro visível e recuperável sem recarregar a página (design D1).
  */
-const ListaIndisponivel: React.FC<{ nome: string; onRetry: () => void }> = ({ nome, onRetry }) => (
+const ListaIndisponivel: React.FC<{ nome: string; codigo: string | null; onRetry: () => void }> = ({ nome, codigo, onRetry }) => (
   <div
     style={{
       border: '1px solid var(--danger-main)',
@@ -32,6 +33,11 @@ const ListaIndisponivel: React.FC<{ nome: string; onRetry: () => void }> = ({ no
   >
     <span style={{ fontSize: '13px', color: 'var(--danger-main)' }}>
       ⚠ Não foi possível carregar a lista de {nome}.
+      {codigo && (
+        <>
+          {' '}Se persistir, informe à T.I. o código <strong style={{ fontFamily: 'monospace', letterSpacing: '1px' }}>{codigo}</strong>.
+        </>
+      )}
     </span>
     <button type="button" className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '13px' }} onClick={onRetry}>
       Tentar novamente
@@ -58,43 +64,34 @@ export const AbrirChamado: React.FC = () => {
   const [successData, setSuccessData] = useState<{ numero: string; id: number } | null>(null);
 
   // Queries para os dropdowns
-  const {
-    data: sectors,
-    isLoading: loadingSectors,
-    isError: errorSectors,
-    refetch: refetchSectors,
-  } = useQuery({
+  const sectorsQuery = useQuery({
     queryKey: ['sectors', 'ativos'],
     queryFn: async () => {
       const res = await apiClient.get<any[]>('/api/sectors');
       return res.data.filter((s: any) => s.ativo);
     },
   });
+  const { data: sectors, isLoading: loadingSectors, isError: errorSectors, refetch: refetchSectors } = sectorsQuery;
+  const codigoFalhaSectors = useCodigoFalhaReferencia('sectors', sectorsQuery);
 
-  const {
-    data: allProblemTypes,
-    isLoading: loadingTipos,
-    isError: errorTipos,
-    refetch: refetchTipos,
-  } = useQuery({
+  const problemTypesQuery = useQuery({
     queryKey: ['problemTypes'],
     queryFn: async () => {
       const res = await apiClient.get<any[]>('/api/problem-types');
       return res.data.filter((pt: any) => pt.ativo);
     },
   });
+  const { data: allProblemTypes, isLoading: loadingTipos, isError: errorTipos, refetch: refetchTipos } = problemTypesQuery;
+  const codigoFalhaProblemTypes = useCodigoFalhaReferencia('problemTypes', problemTypesQuery);
 
   const filteredProblemTypes = allProblemTypes?.filter(pt => pt.sectorId === sectorId) || [];
 
-  const {
-    data: niveisUrgencia,
-    isLoading: loadingUrgencias,
-    isError: errorUrgencias,
-    refetch: refetchUrgencias,
-  } = useQuery({
+  const niveisUrgenciaQuery = useQuery({
     queryKey: ['niveisUrgencia'],
     queryFn: getNiveisUrgencia,
   });
+  const { data: niveisUrgencia, isLoading: loadingUrgencias, isError: errorUrgencias, refetch: refetchUrgencias } = niveisUrgenciaQuery;
+  const codigoFalhaNiveisUrgencia = useCodigoFalhaReferencia('niveisUrgencia', niveisUrgenciaQuery);
 
   // Sugestões de local: conveniência, não pré-requisito. Se a consulta falhar, o
   // <datalist> fica vazio e o campo segue sendo um texto livre comum — por isso
@@ -326,7 +323,7 @@ export const AbrirChamado: React.FC = () => {
             <div className="form-group">
               <label className="form-label">Tipo de Ocorrência</label>
               {errorSectors ? (
-                <ListaIndisponivel nome="Tipos de Ocorrência" onRetry={() => refetchSectors()} />
+                <ListaIndisponivel nome="Tipos de Ocorrência" codigo={codigoFalhaSectors} onRetry={() => refetchSectors()} />
               ) : (
                 <select
                   className={`input-field ${validationErrors.sectorId ? 'input-error' : ''}`}
@@ -356,7 +353,7 @@ export const AbrirChamado: React.FC = () => {
             <div className="form-group">
               <label className="form-label">Tipo de Problema</label>
               {errorTipos ? (
-                <ListaIndisponivel nome="Tipos de Problema" onRetry={() => refetchTipos()} />
+                <ListaIndisponivel nome="Tipos de Problema" codigo={codigoFalhaProblemTypes} onRetry={() => refetchTipos()} />
               ) : (
                 <select
                   className={`input-field ${validationErrors.problemTypeId ? 'input-error' : ''}`}
@@ -383,7 +380,7 @@ export const AbrirChamado: React.FC = () => {
             <div className="form-group">
               <label className="form-label">Nível de Urgência</label>
               {errorUrgencias ? (
-                <ListaIndisponivel nome="níveis de urgência" onRetry={() => refetchUrgencias()} />
+                <ListaIndisponivel nome="níveis de urgência" codigo={codigoFalhaNiveisUrgencia} onRetry={() => refetchUrgencias()} />
               ) : (
                 <select
                   className={`input-field ${validationErrors.urgencia ? 'input-error' : ''}`}

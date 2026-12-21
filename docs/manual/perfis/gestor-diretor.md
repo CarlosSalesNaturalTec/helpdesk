@@ -58,6 +58,19 @@ Na linha de um usuário **inativo**, "Desativar" dá lugar a duas ações:
 
 "Editar" continua indisponível enquanto o usuário estiver inativo: reative-o primeiro. As duas ações respeitam o mesmo escopo da tabela acima — um usuário fora do seu alcance responde como se não existisse.
 
+### Desbloquear após tentativas de login
+
+Depois de 5 senhas incorretas em 15 minutos, a conta fica bloqueada por 5 minutos. Na listagem, a
+coluna de status mostra **Bloqueado** em laranja abaixo de "Ativo", e aparece o botão
+**Desbloquear**. Um clique devolve o acesso na hora, sem confirmação: o usuário volta a entrar com
+a mesma senha. Use quando a pessoa precisa abrir um chamado urgente e não pode esperar.
+
+O desbloqueio respeita o mesmo escopo da tela: você só desbloqueia quem pode gerenciar.
+
+!!! tip "Prefira desbloquear a redefinir a senha"
+    Se o usuário só errou a senha algumas vezes, desbloqueie. Uma senha nova obriga a pessoa a
+    trocá-la no próximo acesso. Redefina a senha só quando ela realmente foi esquecida.
+
 ### Editando o próprio cadastro
 
 O seu usuário sempre aparece na listagem e você pode editar os seus **dados pessoais** — nome, CPF, telefone, e-mail e senha temporária. No CPF e no telefone, digite **apenas números**: a pontuação é aplicada sozinha enquanto você digita. Os campos de **papel, Unidade e Área de atuação aparecem desabilitados**: ninguém altera o próprio perfil ou o próprio escopo, nem mesmo o Administrador. Se precisar mudar isso, peça a alguém que tenha permissão para gerenciar o seu perfil. O botão **Desativar** também não aparece para o seu próprio usuário.

@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { loginSchema } from '@helpdesk/shared';
 import { BrandLogo } from '../components/BrandLogo.js';
-import { FULL_NAME } from '../config.js';
+import { API_URL, FULL_NAME } from '../config.js';
 
 export const Login: React.FC = () => {
   const { login, user } = useAuth();
@@ -14,6 +14,13 @@ export const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; senha?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Aquecimento (spec core-ui): enquanto o usuário digita, uma instância fria do backend
+  // já começa a subir. `fetch` direto, fora do apiClient, para não passar pelos
+  // interceptadores de sessão; o resultado é ignorado de propósito.
+  React.useEffect(() => {
+    fetch(`${API_URL}/api/health`, { cache: 'no-store' }).catch(() => undefined);
+  }, []);
 
   // Se já estiver logado, redireciona
   React.useEffect(() => {
@@ -47,7 +54,15 @@ export const Login: React.FC = () => {
     } catch (err: any) {
       console.error('Erro de login:', err);
       const apiError = err.response?.data?.error;
-      setError(typeof apiError === 'string' ? apiError : 'Falha ao autenticar. Verifique sua conexão.');
+      const restantes = err.response?.data?.tentativasRestantes;
+      if (typeof apiError !== 'string') {
+        setError('Falha ao autenticar. Verifique sua conexão.');
+      } else if (typeof restantes === 'number' && restantes > 0) {
+        const plural = restantes === 1 ? 'tentativa' : 'tentativas';
+        setError(`${apiError}. Resta${restantes === 1 ? '' : 'm'} ${restantes} ${plural} antes do bloqueio temporário de 5 minutos.`);
+      } else {
+        setError(apiError);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -70,7 +85,8 @@ export const Login: React.FC = () => {
         <div style={{ marginBottom: '32px' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
             <div className="brand-logo-capsule">
-              <BrandLogo variant="vertical" height={120} />
+              {/* Só o símbolo até a logomarca com "SOLUTOS" (MEL-13): a variante vertical traz o nome antigo desenhado. */}
+              <BrandLogo variant="mark" height={88} />
             </div>
           </div>
           <h2 style={{ fontSize: '28px', background: 'var(--brand-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', marginBottom: '8px' }}>

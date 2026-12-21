@@ -23,6 +23,13 @@ import {
   MIN_PENDENCIA_MOTIVO_LENGTH,
   MAX_PENDENCIA_MOTIVO_LENGTH,
 } from './schemas/ticket.js';
+import {
+  falhaReferenciaSchema,
+  ConjuntoReferenciaEnum,
+  TipoFalhaEnum,
+  CODIGO_OCORRENCIA_ALFABETO,
+  CODIGO_OCORRENCIA_TAMANHO,
+} from './schemas/telemetria.js';
 
 // Re-exporting schemas
 export {
@@ -51,6 +58,11 @@ export {
   MAX_PENDENCIA_MOTIVO_LENGTH,
   MANAGEABLE_ROLES,
   canManageRole,
+  falhaReferenciaSchema,
+  ConjuntoReferenciaEnum,
+  TipoFalhaEnum,
+  CODIGO_OCORRENCIA_ALFABETO,
+  CODIGO_OCORRENCIA_TAMANHO,
 };
 
 // Inferring TypeScript types
@@ -70,3 +82,5 @@ export type UpdateTicketLocalInput = z.infer<typeof updateTicketLocalSchema>;
 export type TicketStatusType = z.infer<typeof TicketStatusEnum>;
 export type NivelUrgenciaType = z.infer<typeof NivelUrgenciaEnum>;
 export type HistoryTypeType = z.infer<typeof HistoryTypeEnum>;
+export type FalhaReferenciaInput = z.infer<typeof falhaReferenciaSchema>;
+export type ConjuntoReferencia = z.infer<typeof ConjuntoReferenciaEnum>;

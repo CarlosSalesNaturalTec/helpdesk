@@ -63,7 +63,8 @@ export const Layout: React.FC = () => {
       <header className="navbar" ref={navRef}>
         <div className="nav-brand">
           <div className="brand-logo-capsule">
-            <BrandLogo variant="horizontal" height={40} />
+            {/* Só o símbolo até a logomarca com "SOLUTOS" (MEL-13): a variante horizontal traz o nome antigo desenhado. */}
+            <BrandLogo variant="mark" height={36} />
           </div>
           {APP_NAME}
           {CLIENT_NAME && <>{' '}<span>{CLIENT_NAME}</span></>}

@@ -1,4 +1,4 @@
-site_name: !ENV [APP_NAME, 'SOLUTUS']
+site_name: !ENV [SITE_NAME, 'SOLUTOS — ISETES']
 site_description: Manual do sistema
 # URL pública completa do manual, com o prefixo /manual/. Sem isso, o MkDocs
 # enraíza os links absolutos de 404.html em "/" (ex.: /assets/logo.png),

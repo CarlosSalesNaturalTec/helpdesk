@@ -62,6 +62,8 @@ model User {
   passwordResetRequired Boolean         @default(true)
   failedLoginAttempts   Int             @default(0)
   lockedUntil           DateTime?
+  /// Última falha de senha: define a janela deslizante de 15 min da contagem de tentativas.
+  lastFailedLoginAt     DateTime?
   criadoEm              DateTime        @default(now())
   atualizadoEm          DateTime        @updatedAt
   ticketsSolicitados    Ticket[]        @relation("Solicitante")

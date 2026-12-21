@@ -1,6 +1,9 @@
-# Delta Spec: ticket-creation
+# Spec: ticket-creation
 
-## MODIFIED Requirements
+## Purpose
+Abertura de chamados pelo Solicitante: dados obrigatórios, dados de referência do formulário, local do problema e título derivado.
+
+## Requirements
 
 ### Requirement: Abertura de chamado com dados obrigatórios
 O sistema SHALL permitir que o Solicitante abra um chamado informando: local do problema (obrigatório, mínimo 2, máximo 60 caracteres), descrição (obrigatória, mínimo 10, máximo 2000 caracteres), Setor (seleção obrigatória entre os setores ativos), Tipo de Problema (seleção obrigatória dependente do Setor escolhido), nível de urgência (Baixa, Média, Alta, Crítica) e, opcionalmente, um arquivo anexo (máximo 1, até 5 MB, tipos: JPG, PNG, PDF, DOCX).
@@ -51,13 +54,25 @@ O sistema SHALL expor a lógica de criação de chamados através de uma API RES
 - **THEN** o chamado é criado com as mesmas validações, vinculação à Unidade do usuário autenticado e retorno do número do chamado
 
 ### Requirement: Falha ao carregar dados de referência do formulário é visível e recuperável
-O formulário de abertura de chamado depende de três conjuntos de dados de referência carregados do servidor: Tipos de Ocorrência, Tipos de Problema e níveis de urgência. Quando o carregamento de qualquer um deles falhar, o sistema SHALL exibir, no lugar do seletor correspondente, uma mensagem indicando que a lista não pôde ser carregada e uma ação "Tentar novamente" que refaz a busca sem recarregar a página. O sistema NÃO DEVE, em nenhuma hipótese, apresentar um seletor habilitado e vazio como se não houvesse opções cadastradas.
+O formulário de abertura de chamado depende de três conjuntos de dados de referência carregados do
+servidor: Tipos de Ocorrência, Tipos de Problema e níveis de urgência.
 
-Enquanto qualquer um dos conjuntos de referência estiver ausente, o sistema SHALL manter a ação de envio do chamado desabilitada, informando o motivo.
+Quando o carregamento de qualquer um deles falhar, o sistema SHALL exibir no lugar do seletor
+correspondente:
+
+- uma mensagem indicando que a lista não pôde ser carregada;
+- um **código de ocorrência** curto, que o usuário pode informar à equipe de T.I.;
+- uma ação "Tentar novamente", que refaz a busca sem recarregar a página.
+
+O sistema NÃO DEVE, em nenhuma hipótese, apresentar um seletor habilitado e vazio como se não
+houvesse opções cadastradas.
+
+Enquanto qualquer um dos conjuntos de referência estiver ausente, o sistema SHALL manter a ação de
+envio do chamado desabilitada, informando o motivo.
 
 #### Scenario: Lista de Tipos de Ocorrência falha ao carregar
 - **WHEN** a requisição dos Tipos de Ocorrência falha ao abrir a tela "Abrir Novo Chamado"
-- **THEN** no lugar do seletor é exibida a mensagem de falha e a ação "Tentar novamente"
+- **THEN** no lugar do seletor são exibidos a mensagem de falha, o código de ocorrência e a ação "Tentar novamente"
 - **AND** a ação "Enviar Chamado" permanece desabilitada
 
 #### Scenario: Recuperação sem recarregar a página
@@ -138,3 +153,34 @@ O título derivado SHALL ser usado no cabeçalho da tela de detalhes, nas notifi
 #### Scenario: Título não é informado pelo cliente
 - **WHEN** uma requisição chega a `POST /api/tickets` contendo um campo de título
 - **THEN** o campo é ignorado e o título persistido é o derivado pelo servidor
+
+### Requirement: Registro diagnóstico de falha ao carregar dados de referência
+Quando o carregamento de um conjunto de referência do formulário de abertura terminar em falha
+exibida ao usuário, o sistema SHALL registrar no log do servidor uma ocorrência identificada pelo
+mesmo código exibido na tela. O registro contém:
+
+- o conjunto que falhou;
+- o tipo de falha (rede, tempo esgotado ou resposta HTTP, com o status);
+- o número de tentativas e o tempo decorrido;
+- se o navegador se declarava conectado;
+- há quanto tempo a sessão local havia vencido, quando for o caso;
+- o identificador do usuário, quando conhecido;
+- a versão da aplicação.
+
+O registro NÃO DEVE conter senha, token ou conteúdo de chamados.
+
+O envio do registro NÃO DEVE exigir sessão válida, porque a falha pode decorrer justamente da
+sessão. O servidor SHALL limitar o tamanho e a frequência dos registros aceitos. A falha no envio
+do registro NÃO DEVE afetar a tela.
+
+#### Scenario: T.I. localiza a ocorrência informada pelo usuário
+- **WHEN** um Solicitante informa à T.I. o código exibido na falha de carregamento
+- **THEN** a T.I. encontra no log do servidor um registro com esse código e os dados da falha
+
+#### Scenario: Registro sem sessão válida
+- **WHEN** a falha ocorre com a sessão local já vencida
+- **THEN** o registro é aceito pelo servidor e informa há quanto tempo a sessão havia vencido
+
+#### Scenario: Envio em excesso
+- **WHEN** um mesmo endereço envia registros acima do limite de frequência
+- **THEN** o servidor recusa os excedentes sem registrá-los

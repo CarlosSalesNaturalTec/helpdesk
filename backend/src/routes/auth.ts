@@ -1,9 +1,38 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import * as bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma.js';
-import { signToken } from '../lib/jwt.js';
+import { signToken, type JwtPayload } from '../lib/jwt.js';
+import type { User } from '@prisma/client';
 import { authRequired } from '../middleware/auth.js';
 import { loginSchema, changePasswordSchema } from '@helpdesk/shared';
+import {
+  CLEAN_STATE,
+  LOCKED_CODE,
+  MSG_INVALID_CREDENTIALS,
+  MSG_LOCKED,
+  getUnknownEmailState,
+  isLocked,
+  registerFailure,
+  setUnknownEmailState,
+  type ThrottleState,
+} from '../lib/login-throttle.js';
+
+// Hash bcrypt de uma senha descartável: usado só para igualar o tempo de resposta quando o
+// e-mail não existe. Não corresponde a nenhuma conta.
+const DUMMY_PASSWORD_HASH = '$2a$10$DlilTAdjbjn0//AOMsGtHu82prG4xR64orXxyrXsN9JqLpZSyLysu';
+
+/** Conteúdo da sessão: login e troca de senha emitem exatamente a mesma estrutura. */
+function buildSessionPayload(user: User): JwtPayload {
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    unidadeId: user.unidadeId,
+    sectorId: user.sectorId,
+    mustChangePassword: user.passwordResetRequired,
+    nome: user.nome,
+  };
+}
 
 export async function authRoutes(fastify: FastifyInstance) {
   // POST /api/auth/login
@@ -15,48 +44,42 @@ export async function authRoutes(fastify: FastifyInstance) {
 
     const { email, senha } = parseResult.data;
 
-    // Buscar usuário
     const user = await prisma.user.findUnique({
       where: { email },
     });
 
     const now = new Date();
+    // E-mail cadastrado e não cadastrado seguem a mesma regra e as mesmas respostas: só muda
+    // onde o estado da contagem é guardado (ver lib/login-throttle.ts).
+    const state: ThrottleState = user
+      ? {
+          failedLoginAttempts: user.failedLoginAttempts,
+          lastFailedLoginAt: user.lastFailedLoginAt,
+          lockedUntil: user.lockedUntil,
+        }
+      : getUnknownEmailState(email, now);
 
-    // Se o usuário existe e está bloqueado
-    if (user && user.lockedUntil && user.lockedUntil > now) {
-      return reply.status(429).send({
-        error: 'Muitas tentativas falhas. Tente novamente em 15 minutos.',
-      });
+    if (isLocked(state, now)) {
+      return reply.status(429).send({ error: MSG_LOCKED, code: LOCKED_CODE });
     }
 
-    if (!user) {
-      // Se não existe, retorna credenciais inválidas para evitar enumeração
-      return reply.status(401).send({ error: 'E-mail ou senha inválidos' });
-    }
+    // Compara contra um hash fixo quando o e-mail não existe, para igualar o tempo de resposta.
+    const isPasswordValid = await bcrypt.compare(senha, user ? user.senhaHash : DUMMY_PASSWORD_HASH);
 
-    // Verificar se a senha está correta
-    const isPasswordValid = await bcrypt.compare(senha, user.senhaHash);
+    if (!user || !isPasswordValid) {
+      const next = registerFailure(state, now);
+      const { locked, tentativasRestantes, ...persisted } = next;
 
-    if (!isPasswordValid) {
-      const attempts = user.failedLoginAttempts + 1;
-      const isLocking = attempts >= 5;
-      const lockedUntil = isLocking ? new Date(now.getTime() + 15 * 60 * 1000) : null;
-
-      await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginAttempts: attempts,
-          lockedUntil,
-        },
-      });
-
-      if (isLocking) {
-        return reply.status(429).send({
-          error: 'Muitas tentativas falhas. Tente novamente em 15 minutos.',
-        });
+      if (user) {
+        await prisma.user.update({ where: { id: user.id }, data: persisted });
+      } else {
+        setUnknownEmailState(email, persisted);
       }
 
-      return reply.status(401).send({ error: 'E-mail ou senha inválidos' });
+      if (locked) {
+        return reply.status(429).send({ error: MSG_LOCKED, code: LOCKED_CODE });
+      }
+      return reply.status(401).send({ error: MSG_INVALID_CREDENTIALS, tentativasRestantes });
     }
 
     // Se o usuário está desativado
@@ -69,22 +92,10 @@ export async function authRoutes(fastify: FastifyInstance) {
     // Credenciais válidas, resetar tentativas falhas
     await prisma.user.update({
       where: { id: user.id },
-      data: {
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-      },
+      data: CLEAN_STATE,
     });
 
-    // Assinar Token
-    const token = signToken({
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      unidadeId: user.unidadeId,
-      sectorId: user.sectorId,
-      mustChangePassword: user.passwordResetRequired,
-      nome: user.nome,
-    });
+    const token = signToken(buildSessionPayload(user));
 
     return reply.send({
       token,
@@ -173,17 +184,21 @@ export async function authRoutes(fastify: FastifyInstance) {
       const novaSenhaHash = await bcrypt.hash(novaSenha, salt);
 
       // Atualizar no banco e remover flag
-      await prisma.user.update({
+      const usuarioAtualizado = await prisma.user.update({
         where: { id: user.id },
         data: {
           senhaHash: novaSenhaHash,
           passwordResetRequired: false,
-          failedLoginAttempts: 0,
-          lockedUntil: null,
+          ...CLEAN_STATE,
         },
       });
 
-      return reply.send({ message: 'Senha alterada com sucesso' });
+      // Sessão nova, já sem `mustChangePassword` (BUG-01): sem ela o frontend seguiria com o
+      // token antigo, ainda marcado, e toda rota com requirePasswordChange responderia 403.
+      return reply.send({
+        message: 'Senha alterada com sucesso',
+        token: signToken(buildSessionPayload(usuarioAtualizado)),
+      });
     },
   );
 }
