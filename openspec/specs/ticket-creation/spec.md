@@ -1,6 +1,9 @@
-# Delta Spec: ticket-creation
+# Spec: ticket-creation
 
-## MODIFIED Requirements
+## Purpose
+Abertura de chamados pelo Solicitante: dados obrigatórios, dados de referência do formulário, local do problema e título derivado.
+
+## Requirements
 
 ### Requirement: Abertura de chamado com dados obrigatórios
 O sistema SHALL permitir que o Solicitante abra um chamado informando: local do problema (obrigatório, mínimo 2, máximo 60 caracteres), descrição (obrigatória, mínimo 10, máximo 2000 caracteres), Setor (seleção obrigatória entre os setores ativos), Tipo de Problema (seleção obrigatória dependente do Setor escolhido), nível de urgência (Baixa, Média, Alta, Crítica) e, opcionalmente, um arquivo anexo (máximo 1, até 5 MB, tipos: JPG, PNG, PDF, DOCX).
