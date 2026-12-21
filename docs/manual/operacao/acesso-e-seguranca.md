@@ -17,7 +17,14 @@ Essa regra é aplicada em toda consulta relevante do backend (listagem de chamad
 
 - Login com e-mail e senha, protegido por hash **bcrypt**.
 - Sessão via **JWT** com expiração de **15 minutos**.
-- **Bloqueio por tentativas:** após 5 tentativas de login com senha incorreta, a conta fica bloqueada por **15 minutos**.
+- **Bloqueio por tentativas:** contam apenas as senhas incorretas dos **últimos 15 minutos**. Na 5ª
+  falha dentro desse intervalo, o acesso por aquele e-mail fica bloqueado por **5 minutos**.
+  - A cada erro, a tela de Login informa quantas tentativas restam.
+  - Erros antigos não se acumulam: uma falha mais de 15 minutos depois da anterior recomeça a
+    contagem. O fim do bloqueio também recomeça a contagem.
+  - Um e-mail que não existe recebe exatamente as mesmas mensagens e o mesmo bloqueio, para que a
+    tela não revele quais e-mails têm conta.
+  - Um login correto, a reativação do usuário e o **Desbloquear** (ver abaixo) zeram a contagem.
 
 ## Troca de senha obrigatória
 

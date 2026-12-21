@@ -24,6 +24,8 @@ interface UserListItem {
   unidadeId: number;
   unidade: Unidade;
   ativo: boolean;
+  /** Bloqueio vigente por tentativas de login (derivado no servidor). */
+  bloqueado?: boolean;
   passwordResetRequired: boolean;
   criadoEm: string;
   sectorId?: number;
@@ -306,6 +308,22 @@ export const Usuarios: React.FC = () => {
     }
   };
 
+  // Desbloqueio direto, sem confirmação: só devolve um acesso que o usuário já tinha.
+  const [unlockingId, setUnlockingId] = useState<number | null>(null);
+  const handleUnlockUser = async (userItem: UserListItem) => {
+    setUnlockingId(userItem.id);
+    setError(null);
+    try {
+      await apiClient.patch(`/api/usuarios/${userItem.id}/unlock`);
+      await fetchUsuarios();
+    } catch (err: any) {
+      console.error('Erro ao desbloquear usuário:', err);
+      setError(err.response?.data?.error || 'Falha ao desbloquear o usuário.');
+    } finally {
+      setUnlockingId(null);
+    }
+  };
+
   const handleOpenDeleteDialog = (userItem: UserListItem) => {
     setUserToDelete(userItem);
     setDeleteError(null);
@@ -424,6 +442,14 @@ export const Usuarios: React.FC = () => {
                       }}>
                         {userItem.ativo ? 'Ativo' : 'Inativo'}
                       </span>
+                      {userItem.ativo && userItem.bloqueado && (
+                        <div
+                          style={{ color: 'var(--warning)', fontSize: '12px', fontWeight: 600 }}
+                          title="Bloqueado temporariamente por tentativas de login com senha incorreta"
+                        >
+                          Bloqueado
+                        </div>
+                      )}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
@@ -435,6 +461,16 @@ export const Usuarios: React.FC = () => {
                         >
                           Editar
                         </button>
+                        {userItem.ativo && userItem.bloqueado && (
+                          <button
+                            onClick={() => handleUnlockUser(userItem)}
+                            className="btn btn-secondary"
+                            style={{ padding: '6px 12px', fontSize: '13px' }}
+                            disabled={unlockingId === userItem.id}
+                          >
+                            {unlockingId === userItem.id ? 'Desbloqueando…' : 'Desbloquear'}
+                          </button>
+                        )}
                         {userItem.ativo && userItem.id !== currentUser?.id && (
                           <button
                             onClick={() => handleOpenDeactivateDialog(userItem)}

@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { queryClient } from './lib/queryClient.js';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { ProtectedRoute, PasswordChangeGuard } from './components/Guards.js';
 import { Layout } from './components/Layout.js';
@@ -17,22 +18,6 @@ import { AbrirChamado } from './pages/AbrirChamado.js';
 import { Chamados } from './pages/Chamados.js';
 import { DetalhesChamado } from './pages/DetalhesChamado.js';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      refetchOnWindowFocus: false,
-      // Absorve a janela de subida de uma instância fria do Cloud Run: as tentativas
-      // se espaçam (1s, 2s, 4s...) em vez de caírem quase juntas.
-      retry: 3,
-      retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
-    },
-    mutations: {
-      // Escritas nunca são repetidas automaticamente — reenviar um POST de criação
-      // de chamado produziria duplicata.
-      retry: 0,
-    },
-  },
-});
 
 const HomeRedirect = () => {
   const { user } = useAuth();

@@ -1,7 +1,8 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import * as bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma.js';
-import { signToken } from '../lib/jwt.js';
+import { signToken, type JwtPayload } from '../lib/jwt.js';
+import type { User } from '@prisma/client';
 import { authRequired } from '../middleware/auth.js';
 import { loginSchema, changePasswordSchema } from '@helpdesk/shared';
 import {
@@ -19,6 +20,19 @@ import {
 // Hash bcrypt de uma senha descartável: usado só para igualar o tempo de resposta quando o
 // e-mail não existe. Não corresponde a nenhuma conta.
 const DUMMY_PASSWORD_HASH = '$2a$10$DlilTAdjbjn0//AOMsGtHu82prG4xR64orXxyrXsN9JqLpZSyLysu';
+
+/** Conteúdo da sessão: login e troca de senha emitem exatamente a mesma estrutura. */
+function buildSessionPayload(user: User): JwtPayload {
+  return {
+    id: user.id,
+    email: user.email,
+    role: user.role,
+    unidadeId: user.unidadeId,
+    sectorId: user.sectorId,
+    mustChangePassword: user.passwordResetRequired,
+    nome: user.nome,
+  };
+}
 
 export async function authRoutes(fastify: FastifyInstance) {
   // POST /api/auth/login
@@ -81,16 +95,7 @@ export async function authRoutes(fastify: FastifyInstance) {
       data: CLEAN_STATE,
     });
 
-    // Assinar Token
-    const token = signToken({
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      unidadeId: user.unidadeId,
-      sectorId: user.sectorId,
-      mustChangePassword: user.passwordResetRequired,
-      nome: user.nome,
-    });
+    const token = signToken(buildSessionPayload(user));
 
     return reply.send({
       token,
@@ -179,17 +184,21 @@ export async function authRoutes(fastify: FastifyInstance) {
       const novaSenhaHash = await bcrypt.hash(novaSenha, salt);
 
       // Atualizar no banco e remover flag
-      await prisma.user.update({
+      const usuarioAtualizado = await prisma.user.update({
         where: { id: user.id },
         data: {
           senhaHash: novaSenhaHash,
           passwordResetRequired: false,
-          failedLoginAttempts: 0,
-          lockedUntil: null,
+          ...CLEAN_STATE,
         },
       });
 
-      return reply.send({ message: 'Senha alterada com sucesso' });
+      // Sessão nova, já sem `mustChangePassword` (BUG-01): sem ela o frontend seguiria com o
+      // token antigo, ainda marcado, e toda rota com requirePasswordChange responderia 403.
+      return reply.send({
+        message: 'Senha alterada com sucesso',
+        token: signToken(buildSessionPayload(usuarioAtualizado)),
+      });
     },
   );
 }

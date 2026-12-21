@@ -22,10 +22,12 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
         orderBy: { nome: 'asc' },
       });
 
-      // Omitir hash de senha no retorno por segurança
+      // Omitir hash de senha no retorno por segurança. `bloqueado` é derivado no servidor
+      // para a interface não depender do relógio do navegador.
+      const agora = new Date();
       const result = users.map((u) => {
         const { senhaHash, ...userWithoutPassword } = u;
-        return userWithoutPassword;
+        return { ...userWithoutPassword, bloqueado: u.lockedUntil !== null && u.lockedUntil > agora };
       });
 
       return reply.send(result);
@@ -302,11 +304,37 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
       // reativado mas ainda travado.
       const usuarioReativado = await prisma.user.update({
         where: { id },
-        data: { ativo: true, failedLoginAttempts: 0, lockedUntil: null },
+        data: { ativo: true, failedLoginAttempts: 0, lastFailedLoginAt: null, lockedUntil: null },
       });
 
       const { senhaHash, ...userWithoutPassword } = usuarioReativado;
       return reply.send(userWithoutPassword);
+    },
+  );
+
+  // PATCH /api/usuarios/:id/unlock
+  // Desbloqueio manual da proteção contra força bruta. Mesmos papéis e escopo do activate;
+  // um alvo que não está bloqueado é aceito sem efeito.
+  fastify.patch<{ Params: { id: string } }>(
+    '/api/usuarios/:id/unlock',
+    { preHandler: [authRequired, requirePasswordChange, requireRole(['ADMIN', 'DIRETOR', 'GESTOR'])] },
+    async (request, reply) => {
+      const id = parseInt(request.params.id);
+      if (isNaN(id)) {
+        return reply.status(400).send({ error: 'ID inválido' });
+      }
+
+      const targetUser = await prisma.user.findUnique({ where: { id } });
+      if (!targetUser || !canManageUser(request.user!, targetUser)) {
+        return reply.status(404).send({ error: 'Usuário não encontrado' });
+      }
+
+      await prisma.user.update({
+        where: { id },
+        data: { failedLoginAttempts: 0, lastFailedLoginAt: null, lockedUntil: null },
+      });
+
+      return reply.send({ message: 'Usuário desbloqueado' });
     },
   );
 

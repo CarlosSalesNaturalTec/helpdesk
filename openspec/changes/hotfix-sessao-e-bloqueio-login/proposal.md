@@ -7,11 +7,17 @@ impedem a abertura de chamados numa UPA 24h:
   acesso do dia.
 - **BUG-02:** contas são bloqueadas por 15 min depois de "pouquíssimas" tentativas.
 
-O BUG-02 tem causa confirmada: o contador de falhas nunca zera com o tempo. O BUG-01 não tem uma
-causa única confirmada (`docs/rfc-setes-2026-11/analise-viabilidade-cronograma.md`). A troca de
-senha não emite token novo, a partida a frio foi descartada, e resta uma falha de navegador ou de
-rede sem prova. Esta change corrige o confirmado, torna a próxima ocorrência diagnosticável e
-endurece a sessão.
+As duas causas estão confirmadas:
+
+- **BUG-02:** o contador de falhas nunca zera com o tempo.
+- **BUG-01:** os logs do Cloud Run mostram rajadas de 403 `PASSWORD_CHANGE_REQUIRED` nas listas
+  da abertura de chamado. A troca de senha não emite um token novo, e o token antigo, ainda
+  marcado, segue em uso. Acontece sempre que o usuário entra com uma senha definida pela T.I.
+- A partida a frio foi descartada: nenhuma 5xx em 2 meses
+  (`docs/rfc-setes-2026-11/analise-viabilidade-cronograma.md`).
+
+Esta change corrige as duas causas e endurece a sessão contra 401 em rajada (também visto nos
+logs). Traz ainda um registro diagnóstico para a próxima ocorrência.
 
 ## What Changes
 

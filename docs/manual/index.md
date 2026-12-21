@@ -8,7 +8,7 @@ Este manual descreve como usar o sistema no dia a dia, por perfil de usuário, e
 
 Acesse a URL do sistema fornecida pela sua Unidade e entre com o e-mail e senha cadastrados. No primeiro acesso, o sistema pode exigir a troca de senha antes de liberar qualquer outra tela — basta definir uma nova senha para continuar.
 
-Após 5 tentativas de login com senha incorreta, a conta fica bloqueada por 15 minutos por segurança.
+Por segurança, após 5 senhas incorretas em 15 minutos o acesso fica bloqueado por 5 minutos. A tela avisa quantas tentativas restam. Se precisar entrar antes disso, peça ao seu Gestor, Diretor ou ao Administrador para **desbloquear** sua conta.
 
 ## Glossário
 

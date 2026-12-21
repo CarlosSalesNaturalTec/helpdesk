@@ -6,7 +6,7 @@ import { changePasswordSchema } from '@helpdesk/shared';
 import { BrandLogo } from '../components/BrandLogo.js';
 
 export const ChangePassword: React.FC = () => {
-  const { user, refreshUser, logout } = useAuth();
+  const { user, replaceSession, logout } = useAuth();
   const navigate = useNavigate();
   const [senhaAtual, setSenhaAtual] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
@@ -37,11 +37,15 @@ export const ChangePassword: React.FC = () => {
     }
 
     try {
-      await apiClient.post('/api/auth/change-password', { senhaAtual, novaSenha, confirmacaoSenha });
+      const { data } = await apiClient.post<{ message: string; token: string }>(
+        '/api/auth/change-password',
+        { senhaAtual, novaSenha, confirmacaoSenha },
+      );
       setSuccess('Senha alterada com sucesso! Redirecionando...');
-      
-      // Atualizar o estado do usuário
-      await refreshUser();
+
+      // Adota a sessão nova, já sem a marca de troca obrigatória: com o token antigo, toda
+      // consulta seguiria recusada com 403 até um novo login (BUG-01).
+      await replaceSession(data.token);
       
       // Redirecionar após 2 segundos
       setTimeout(() => {

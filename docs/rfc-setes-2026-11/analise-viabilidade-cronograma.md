@@ -28,7 +28,7 @@ aceito, e fica registrado.
 
 | Cód. | Item | Viável? | Esforço | Risco | Bloqueio |
 |---|---|---|---|---|---|
-| BUG-01 | Erro ao carregar os tipos no 1º acesso do dia | ⚠️ causa provável (H4), não confirmada | M (2 d) | médio | logs do Cloud Run |
+| BUG-01 | Erro ao carregar os tipos no 1º acesso do dia | ✅ causa confirmada nos logs (H1) | M (2 d) | médio | — |
 | BUG-02 | Bloqueio indevido de login (15 min) | ✅ causa achada | P (1 d) | baixo | — |
 | MEL-01 | Tirar a urgência do Solicitante | ✅ | P (1,5 d) | baixo | — |
 | MEL-02 | Vários anexos na abertura | ✅ | M (3 d) | médio (migração) | — |
@@ -50,7 +50,27 @@ logomarca não entra nessa conta.
 
 ## 2. Análise item a item
 
-### BUG-01: erro ao carregar os tipos no primeiro acesso do dia. Causa não confirmada.
+### BUG-01: erro ao carregar os tipos no primeiro acesso do dia. Causa confirmada (H1).
+
+> **Atualização 21/12/2026, logs do Cloud Run (19/out a 21/dez):**
+>
+> - **Partida a frio descartada.** Nenhuma resposta 5xx e nenhuma falha de partida em 2 meses;
+>   cada partida leva 7 a 8,5 s e termina bem; nenhuma partida simultânea.
+> - **H1 confirmada.** Há rajadas de **403** em `/api/sectors`, `/api/problem-types`,
+>   `/api/tickets/niveis-urgencia`, `/api/tickets/locais` e `/api/notifications/unread-count`.
+>   Exemplos: 24/11 09:32 (logo depois de um `POST /api/auth/login`) e 02/12 07:49. Cada rajada
+>   se repete a cada 1-2 s (as repetições do React Query).
+> - Nessas rotas de leitura, o único 403 possível é o `PASSWORD_CHANGE_REQUIRED` de
+>   `requirePasswordChange`. Ou seja, é a sessão marcada que sobrevive à troca de senha.
+> - **Por que parece "o primeiro acesso do dia":** o problema surge sempre que o usuário entra
+>   com uma senha definida pela T.I.: o 1º acesso de um usuário novo, ou qualquer redefinição de
+>   senha pela edição de usuário (`usuarios.ts` marca `passwordResetRequired`). É plausível que o
+>   BUG-02 alimente o BUG-01: bloqueado, o usuário pede uma senha nova à T.I. e, ao trocá-la, cai
+>   no 403.
+> - **Também apareceram 401 em rajada** (ex.: 18/12 15:11): é a tela montada com sessão vencida,
+>   tratada pelo item 3 da proposta abaixo.
+>
+> A correção principal é a 1 abaixo. As demais seguem como endurecimento e instrumentação.
 
 **Esclarecimento do cliente (21/12/2026):** "primeiro login" quer dizer o **primeiro acesso do
 dia**, ou o acesso depois de a plataforma ficar algum tempo sem uso. Não é só o primeiro acesso do

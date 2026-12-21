@@ -47,7 +47,15 @@ export const Login: React.FC = () => {
     } catch (err: any) {
       console.error('Erro de login:', err);
       const apiError = err.response?.data?.error;
-      setError(typeof apiError === 'string' ? apiError : 'Falha ao autenticar. Verifique sua conexão.');
+      const restantes = err.response?.data?.tentativasRestantes;
+      if (typeof apiError !== 'string') {
+        setError('Falha ao autenticar. Verifique sua conexão.');
+      } else if (typeof restantes === 'number' && restantes > 0) {
+        const plural = restantes === 1 ? 'tentativa' : 'tentativas';
+        setError(`${apiError}. Resta${restantes === 1 ? '' : 'm'} ${restantes} ${plural} antes do bloqueio temporário de 5 minutos.`);
+      } else {
+        setError(apiError);
+      }
     } finally {
       setSubmitting(false);
     }

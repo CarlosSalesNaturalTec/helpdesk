@@ -103,6 +103,35 @@ async function run() {
   const reativado = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
   assert('reativação zera a contagem', resAtivar.statusCode === 200 && reativado.failedLoginAttempts === 0 && reativado.lastFailedLoginAt === null, `${resAtivar.statusCode} ${JSON.stringify(reativado)}`);
 
+  // Desbloqueio manual
+  console.log('\nDesbloqueio manual');
+  const tokenDe = async (email: string) => {
+    const u = await prisma.user.findUniqueOrThrow({ where: { email } });
+    return signToken({
+      id: u.id, nome: u.nome, email: u.email, role: u.role,
+      unidadeId: u.unidadeId, sectorId: u.sectorId, mustChangePassword: false,
+    });
+  };
+  const unlock = async (token: string, alvoId: number) =>
+    (await fastify.inject({ method: 'PATCH', url: `/api/usuarios/${alvoId}/unlock`, headers: { authorization: `Bearer ${token}` } })).statusCode;
+
+  await prisma.user.update({
+    where: { email: EMAIL },
+    data: { failedLoginAttempts: 5, lastFailedLoginAt: new Date(), lockedUntil: new Date(Date.now() + 5 * 60 * 1000) },
+  });
+  const resLista = await fastify.inject({ method: 'GET', url: '/api/usuarios', headers: { authorization: `Bearer ${await tokenDe('gestor@helpdesk.com')}` } });
+  const linha = (resLista.json() as Array<{ email: string; bloqueado: boolean }>).find((u) => u.email === EMAIL);
+  assert('listagem sinaliza a conta bloqueada', linha?.bloqueado === true, JSON.stringify(linha));
+
+  const statusGestor = await unlock(await tokenDe('gestor@helpdesk.com'), alvo.id);
+  r = await login(EMAIL, SENHA_CERTA);
+  assert('Gestor da Unidade desbloqueia o Solicitante', statusGestor === 200 && r.status === 200, `${statusGestor} ${r.status}`);
+
+  const tecnicoTI = await prisma.user.findUniqueOrThrow({ where: { email: 'tecnico@helpdesk.com' } });
+  assert('Gestor de outra área recebe 404', (await unlock(await tokenDe('gestor2@helpdesk.com'), tecnicoTI.id)) === 404);
+  assert('Solicitante recebe 403', (await unlock(await tokenDe('solicitante2@helpdesk.com'), tecnicoTI.id)) === 403);
+  assert('alvo não bloqueado é aceito sem efeito', (await unlock(tokenAdmin, alvo.id)) === 200);
+
   await resetUser();
   await prisma.$disconnect();
   await fastify.close();

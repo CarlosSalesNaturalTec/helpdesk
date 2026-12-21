@@ -67,6 +67,19 @@ Para um usuário **inativo**, a listagem oferece duas ações no lugar de "Desat
 
 O Gestor e o Diretor também reativam e excluem, mas apenas dentro do que já gerenciam: mesma Unidade e, para o Gestor, mesma área. Fora disso o sistema responde como se o usuário não existisse.
 
+### Desbloquear após tentativas de login
+
+Depois de 5 senhas incorretas em 15 minutos, a conta fica bloqueada por 5 minutos. Na listagem, a
+coluna de status mostra **Bloqueado** em laranja abaixo de "Ativo", e aparece o botão
+**Desbloquear**. Um clique devolve o acesso na hora, sem confirmação: o usuário volta a entrar com
+a mesma senha. Use quando a pessoa precisa abrir um chamado urgente e não pode esperar.
+
+O desbloqueio respeita o mesmo escopo da tela: você só desbloqueia quem pode gerenciar.
+
+!!! tip "Prefira desbloquear a redefinir a senha"
+    Se o usuário só errou a senha algumas vezes, desbloqueie. Uma senha nova obriga a pessoa a
+    trocá-la no próximo acesso. Redefina a senha só quando ela realmente foi esquecida.
+
 ## Chamados e relatórios globais
 
 O Administrador pode filtrar o Dashboard, os Relatórios e a listagem de Chamados por Unidade e por Tipo de Ocorrência (ao clicar em um cartão do Dashboard, os recortes aplicados seguem para a listagem), algo que os demais perfis não têm acesso — os relatórios de outros perfis são sempre restritos à própria Unidade.
