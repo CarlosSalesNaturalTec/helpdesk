@@ -22,7 +22,7 @@ O chamado é criado no status **Aberto**, aguardando um Técnico assumir.
 
 !!! tip "Se um seletor não carregar"
     Se **Tipo de Ocorrência**, **Tipo de Problema** ou **Urgência** exibir a mensagem "Não foi possível carregar a lista", clique em **Tentar novamente** logo ao lado — não é preciso recarregar a página nem perder o que já foi digitado. Enquanto alguma dessas listas estiver indisponível, o botão **Enviar Chamado** fica desabilitado, para que você não descubra a falha só depois de escrever a descrição inteira.
-    Isso costuma acontecer quando o sistema está iniciando depois de um período sem uso; a segunda tentativa quase sempre funciona. Se insistir, avise o Administrador.
+    Quando a conexão cai por um instante, o sistema já tenta de novo sozinho e as listas costumam aparecer sem que você precise fazer nada. Se a mensagem continuar depois de **Tentar novamente**, avise a T.I. informando o **código de 6 letras e números** que aparece na mensagem — é com ele que a T.I. encontra o que aconteceu.
 
 ## Acompanhar o chamado
 
@@ -56,3 +56,11 @@ Quando o Técnico marca o chamado como **Resolvido**, você recebe uma notifica�
 Um chamado **Fechado** pode ser reaberto a qualquer momento pelo Solicitante, informando um motivo com pelo menos 10 caracteres. O chamado volta ao status **Reaberto** e os Técnicos da Unidade são notificados para assumi-lo novamente.
 
 Veja o fluxo completo de estados em [Ciclo de vida do chamado](../funcionalidades/ciclo-de-vida.md).
+
+## O que fazer se…
+
+**…a tela de login aparecer de repente.** Por segurança, a sessão vence depois de um tempo. Se você deixou a aba aberta e voltou mais tarde, o sistema leva você direto ao login; entre de novo e ele devolve você à tela em que estava. Nada do que já foi gravado se perde, mas um formulário que estava pela metade precisa ser preenchido outra vez.
+
+**…for o seu primeiro acesso (ou a T.I. redefiniu a sua senha).** O sistema pede uma senha nova logo depois do login. Ao confirmar a troca, você já entra com ela e pode usar todas as telas normalmente, sem precisar sair e entrar de novo.
+
+**…errar a senha várias vezes.** A cada erro o sistema avisa quantas tentativas restam. Depois de 5 erros seguidos, o acesso fica bloqueado por 5 minutos; espere e tente de novo, ou peça ao seu Gestor ou à T.I. que desbloqueie a conta. Veja [Acesso e segurança](../operacao/acesso-e-seguranca.md).

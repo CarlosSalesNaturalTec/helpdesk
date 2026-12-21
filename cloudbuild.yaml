@@ -99,7 +99,7 @@ steps:
       - |
         npm ci
         npm run build --workspace=shared
-        VITE_API_URL="${_VITE_API_URL}" VITE_APP_NAME="${_APP_NAME}" VITE_CLIENT_NAME="${_CLIENT_NAME}" npm run build --workspace=frontend
+        VITE_API_URL="${_VITE_API_URL}" VITE_APP_NAME="${_APP_NAME}" VITE_CLIENT_NAME="${_CLIENT_NAME}" VITE_APP_VERSION="${SHORT_SHA}" npm run build --workspace=frontend
     waitFor: ['deploy-cloud-run']
 
   # -----------------------------------------------------------------------

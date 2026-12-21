@@ -24,3 +24,16 @@ export function isTokenExpired(token: string, now: number = Date.now()): boolean
   const exp = getTokenExpiry(token);
   return exp === null || exp <= now;
 }
+
+/** Id do usuário lido do payload, sem verificação — só para o registro diagnóstico. */
+export function getTokenUserId(token: string): number | null {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const json = JSON.parse(atob(base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')));
+    return typeof json.id === 'number' && json.id > 0 ? json.id : null;
+  } catch {
+    return null;
+  }
+}

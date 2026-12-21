@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { loginSchema } from '@helpdesk/shared';
 import { BrandLogo } from '../components/BrandLogo.js';
-import { FULL_NAME } from '../config.js';
+import { API_URL, FULL_NAME } from '../config.js';
 
 export const Login: React.FC = () => {
   const { login, user } = useAuth();
@@ -14,6 +14,13 @@ export const Login: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; senha?: string }>({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Aquecimento (spec core-ui): enquanto o usuário digita, uma instância fria do backend
+  // já começa a subir. `fetch` direto, fora do apiClient, para não passar pelos
+  // interceptadores de sessão; o resultado é ignorado de propósito.
+  React.useEffect(() => {
+    fetch(`${API_URL}/api/health`, { cache: 'no-store' }).catch(() => undefined);
+  }, []);
 
   // Se já estiver logado, redireciona
   React.useEffect(() => {

@@ -9,6 +9,7 @@ import { dashboardRoutes } from './routes/dashboard.js';
 import { reportsRoutes } from './routes/reports.js';
 import { sectorRoutes } from './routes/sectors.js';
 import { problemTypeRoutes } from './routes/problem-types.js';
+import { telemetriaRoutes } from './routes/telemetria.js';
 
 const fastify = Fastify({ logger: true });
 
@@ -46,6 +47,7 @@ fastify.register(dashboardRoutes);
 fastify.register(reportsRoutes);
 fastify.register(sectorRoutes);
 fastify.register(problemTypeRoutes);
+fastify.register(telemetriaRoutes);
 
 const start = async () => {
   try {

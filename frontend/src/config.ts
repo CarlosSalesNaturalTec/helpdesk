@@ -12,3 +12,6 @@ export const BRANDING_SLUG = FULL_NAME
   .toLowerCase()
   .replace(/[^a-z0-9]+/g, '_')
   .replace(/^_+|_+$/g, '');
+
+/** Versão publicada (SHORT_SHA no Cloud Build); `dev` em builds locais. */
+export const APP_VERSION = import.meta.env.VITE_APP_VERSION || 'dev';
