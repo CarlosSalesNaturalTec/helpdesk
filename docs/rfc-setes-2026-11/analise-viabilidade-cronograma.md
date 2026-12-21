@@ -371,11 +371,11 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 | Situação | Etapas | Dias estimados |
 |---|---|---|
-| ✅ Concluídas e em produção | E0, E8, E1 | 7 |
-| 🔄 Implementada, aguardando merge | E2 | 4,5 |
-| ⏳ A implementar | E3, E4, E5, E6, E7, MEL-13 (aplicação) | 21 + arte |
+| ✅ Concluídas e em produção | E0, E8, E1, E2 | 11,5 |
+| 🔄 Implementada, aguardando merge | E3 | 1,5 |
+| ⏳ A implementar | E4, E5, E6, E7, MEL-13 (aplicação) | 19,5 + arte |
 
-Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência). O E8 foi
+Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos). O E8 foi
 antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
 homologação das etapas seguintes.
 
@@ -386,8 +386,8 @@ Semana        1     2     3     4     5     6     7     8
             ├─────┼─────┼─────┼─────┼─────┼─────┼─────┼─────┤
 E0 Hotfix   ███                                              BUG-01 (sessão + instrumentação), BUG-02  [concluída]
 E1 Abertura   ████████                                       MEL-01, MEL-06  [concluída]
-E2 Anexos           ███████                                  MEL-02, MEL-05  [em andamento]
-E3 Resolução             ███                                 MEL-03
+E2 Anexos           ███████                                  MEL-02, MEL-05  [concluída]
+E3 Resolução             ███                                 MEL-03  [em andamento: PR aberto]
 E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09
 E5 Transfer.                       ██████                    MEL-04
 E6 Relatórios                            ████████            MEL-10, MEL-11
@@ -401,8 +401,8 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 |---|---|---|---|---|---|
 | E0 | `hotfix-sessao-e-bloqueio-login` | BUG-01, BUG-02 | 3 | — (os logs refinam, mas não bloqueiam) | ✅ Concluída: PR #28, arquivada em 21/12/2026 |
 | E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — | ✅ Concluída: PR #29, arquivada em 21/12/2026 |
-| E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | 🔄 Implementada, aguardando merge |
-| E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ⏳ A implementar |
+| E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | ✅ Concluída: PR #30, arquivada em 21/12/2026 |
+| E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | 🔄 Implementada e arquivada, aguardando merge |
 | E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ⏳ A implementar |
 | E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ⏳ A implementar (dependência E1 atendida) |
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ A implementar |

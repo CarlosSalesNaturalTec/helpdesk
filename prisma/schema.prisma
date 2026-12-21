@@ -113,6 +113,10 @@ model Ticket {
   /// interface) e zerada na retomada: a coluna responde "por que está parado agora".
   /// A trilha de auditoria segue em TicketHistory. Nula nos chamados anteriores ao campo.
   pendenciaMotivo String?       @db.VarChar(100)
+  /// Hora real em que o serviço terminou, informada pelo Técnico ao resolver (padrão: a hora
+  /// do registro). Reflete a resolução vigente: a reabertura zera. A hora do registro e a
+  /// informada ficam ambas no TicketHistory da resolução (`content.resolvidoEm`).
+  resolvidoEm   DateTime?
   solicitanteId Int
   solicitante   User            @relation("Solicitante", fields: [solicitanteId], references: [id])
   tecnicoId     Int?

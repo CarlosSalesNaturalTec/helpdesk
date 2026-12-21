@@ -81,7 +81,7 @@ O sistema SHALL exibir quatro cards-resumo numéricos na tela de Relatórios par
 
 - **Total de Tickets:** contagem de chamados da Unidade no período
 - **Taxa de Fechamento (%):** (chamados fechados no período / total de chamados no período) × 100
-- **Tempo Médio de Atendimento (horas):** média do intervalo entre abertura e primeira transição para "Resolvido", descontando o tempo total em que o chamado permaneceu em "Pendente"
+- **Tempo Médio de Atendimento (horas):** média do intervalo entre abertura e primeira resolução (hora informada pelo Técnico ou, sem ela, a do registro), descontando o tempo em "Pendente"
 - **Satisfação Média:** média das notas de satisfação (1-5) dos chamados fechados no período, excluindo fechamentos administrativos (sem nota)
 
 #### Scenario: Diretor visualiza métricas locais
@@ -99,6 +99,14 @@ O sistema SHALL exibir quatro cards-resumo numéricos na tela de Relatórios par
 #### Scenario: Satisfação Média exclui fechamentos administrativos
 - **WHEN** 3 chamados foram fechados no período (2 pelo Solicitante com notas 4 e 5; 1 por Gestor sem nota)
 - **THEN** a Satisfação Média é 4,5 (média de 4 e 5, excluindo o fechamento administrativo)
+
+#### Scenario: TMA usa a hora de resolução informada
+- **WHEN** um chamado aberto às 08:00, sem pendência, foi resolvido com hora informada 10:00 e registro às 15:00
+- **THEN** o TMA considera 2h para esse chamado
+
+#### Scenario: TMA de chamado resolvido antes do campo
+- **WHEN** um chamado foi resolvido antes da existência da Data/Hora de Resolução
+- **THEN** o TMA mede até a hora do registro da primeira resolução, como antes
 
 ### Requirement: Urgência "A classificar" nos relatórios
 O sistema SHALL tratar a urgência ainda não definida como a categoria "A classificar" nos relatórios: na distribuição por urgência da tela de relatórios e na coluna de urgência da lista de chamados do PDF. O sistema NÃO DEVE exibir valor vazio nem o valor interno do enum nessas superfícies.

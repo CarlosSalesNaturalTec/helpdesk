@@ -60,7 +60,7 @@ O sistema SHALL registrar na linha do tempo do chamado um evento do tipo `EDICAO
 
 O tipo `EDICAO` SHALL existir de forma consistente no enum do banco de dados, no enum compartilhado de validação e na apresentação da linha do tempo, e SHALL ser apresentado com rótulo e ícone próprios — nunca no tratamento padrão de tipo desconhecido.
 
-Nesta capacidade, os campos que produzem evento de edição são a localidade e a urgência do chamado. Uma urgência anterior vazia SHALL ser apresentada como "A classificar".
+Nesta capacidade, os campos que produzem evento de edição são a localidade, a urgência e os anexos do chamado. Uma urgência anterior vazia SHALL ser apresentada como "A classificar". Para anexos acrescentados ou removidos depois da abertura, o evento SHALL informar a origem (abertura ou comprovação) e os nomes dos arquivos: no acréscimo, sem valor anterior; na remoção, sem valor novo.
 
 #### Scenario: Correção de localidade registrada
 - **WHEN** a localidade de um chamado é corrigida de "Recepção" para "Sala de Medicação"
@@ -77,6 +77,14 @@ Nesta capacidade, os campos que produzem evento de edição são a localidade e 
 #### Scenario: Classificação da urgência registrada
 - **WHEN** a urgência de um chamado "A classificar" é definida como "Alta"
 - **THEN** a linha do tempo apresenta um evento de edição da urgência de "A classificar" para "Alta", com o autor e a data/hora
+
+#### Scenario: Comprovação anexada registrada
+- **WHEN** o Técnico atribuído anexa "foto-reparo.jpg" e "os-assinada.pdf" como comprovação
+- **THEN** a linha do tempo apresenta um evento de edição "Comprovação anexada" com os nomes dos dois arquivos, o autor e a data/hora
+
+#### Scenario: Remoção de anexo registrada
+- **WHEN** o Solicitante remove o anexo "foto-errada.jpg" que havia enviado
+- **THEN** a linha do tempo apresenta um evento de edição "Anexo removido" com o nome do arquivo, o autor e a data/hora
 
 ### Requirement: Máquina de estados do chamado com desvio de pendência
 O sistema SHALL implementar o seguinte ciclo de vida: **Aberto → Em Andamento → Resolvido → Fechado**. O status **"Pendente"** DEVE ser acionável a partir de "Em Andamento" como um desvio, e SHALL retornar a "Em Andamento" **exclusivamente por ação explícita do Técnico responsável** — nenhuma outra interação no chamado, inclusive mensagens do Solicitante, DEVE alterar o status de um chamado Pendente. Chamados "Fechados" PODEM ser reabertos exclusivamente pela ação explícita "Reabrir Chamado", transitando para "Reaberto" e retornando ao ciclo normal (Reaberto → Em Andamento → Resolvido → Fechado).
@@ -178,3 +186,33 @@ O servidor SHALL responder 404 a quem não enxerga o chamado, 403 a quem o enxer
 #### Scenario: Chamado fechado
 - **WHEN** alguém com o direito tenta alterar a urgência de um chamado "Fechado"
 - **THEN** o sistema recusa a alteração e orienta a reabrir o chamado
+
+### Requirement: Data/hora real da resolução
+Ao resolver um chamado, o sistema SHALL oferecer o campo "Data/Hora de Resolução", preenchido com a hora atual e editável, para registrar quando o serviço realmente terminou. O sistema SHALL gravar a hora informada no chamado e, no histórico, ao lado da hora do registro. Uma resolução sem o campo SHALL valer a hora do registro. A reabertura SHALL limpar a hora de resolução do chamado.
+
+#### Scenario: Resolução com a hora padrão
+- **WHEN** o Técnico resolve um chamado sem alterar o campo "Data/Hora de Resolução"
+- **THEN** a resolução vale a hora do registro, e o detalhe exibe "Resolvido em" com essa hora
+
+#### Scenario: Resolução com hora anterior ao registro
+- **WHEN** o Técnico assumiu o chamado às 09:00, concluiu o serviço às 10:40 e registra a resolução às 15:12 informando 10:40
+- **THEN** o chamado é resolvido com hora de resolução 10:40, e a linha do tempo exibe "Atendimento concluído às 10:40 (registrado às 15:12)"
+
+#### Scenario: Reabertura limpa a hora de resolução
+- **WHEN** um chamado resolvido e fechado é reaberto
+- **THEN** o chamado deixa de exibir "Resolvido em" até a próxima resolução, e o histórico preserva a resolução anterior com as duas horas
+
+### Requirement: Limites da hora de resolução
+A hora de resolução informada SHALL ficar entre o início do atendimento atual (a atribuição ou a última retomada para "Em Andamento", comparada em minutos) e o momento do registro. Fora desse intervalo, a resolução DEVE ser recusada com uma mensagem que informe o limite violado.
+
+#### Scenario: Hora antes do início do atendimento é recusada
+- **WHEN** o Técnico assumiu o chamado às 09:00 e informa 08:30 como hora de resolução
+- **THEN** a resolução é recusada com a mensagem de que ela não pode ser anterior ao início do atendimento, informando a data e a hora desse início, e o chamado permanece "Em Andamento"
+
+#### Scenario: Hora no futuro é recusada
+- **WHEN** o Técnico informa uma hora de resolução posterior ao momento do registro
+- **THEN** a resolução é recusada com a mensagem de que ela não pode estar no futuro
+
+#### Scenario: Retomada de Pendente move o limite inferior
+- **WHEN** um chamado ficou Pendente e foi retomado às 14:00, e o Técnico informa 13:30 como hora de resolução
+- **THEN** a resolução é recusada, porque o atendimento atual começou às 14:00

@@ -121,6 +121,8 @@ ABERTO → EM_ANDAMENTO → RESOLVIDO → FECHADO
 - Reopen: `PATCH /:id/reopen` requires a motivo (min 10 chars)
 - Messages: `POST /:id/messages` — if the ticket is AGUARDANDO and the sender is the Solicitante, it auto-transitions back to EM_ANDAMENTO
 
+**Real resolution time (MEL-03).** `PATCH /:id/status` → `RESOLVIDO` accepts an optional `resolvidoEm` (ISO): the time the service actually ended. Omitted = the time of the request. It must lie between the start of the *current* service period (latest `ATRIBUICAO` or `MUDANCA_STATUS` to `EM_ANDAMENTO`, else the ticket's opening; compared at minute precision; `REATRIBUICAO` does not move it) and now (+2 min clock tolerance), else 422. The rule is single-sourced in `validarHoraResolucao()` (`shared`), used by the server and by the modal, which validates before uploading proof; `backend/src/lib/resolucao.ts` finds the floor. The value goes to `Ticket.resolvidoEm` (the current resolution, cleared by `/reopen`) and to the resolution history row's `content.resolvidoEm`, beside the row's own `criadoEm` (the click time). The TMA in `reports.ts` reads `COALESCE(content.resolvidoEm, criadoEm)` of the first resolution. `backend/src/test-resolucao.ts` is the smoke script.
+
 Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM, MUDANCA_STATUS, ATRIBUICAO, REATRIBUICAO, FECHAMENTO, REABERTURA, EDICAO) with a JSON `content` payload. `EDICAO` is the odd one out — it records a field edit outside the state machine (`{ campo, de, para, editadoPor }`), and is deliberately generic so a future editable field needs no new enum value. Today `PATCH /:id/local`, `PATCH /:id/urgencia` and the attachment routes (`campo: 'anexos'`) write it.
 
 ### Ticket Urgency ("A classificar")
