@@ -8,8 +8,8 @@ Itens MEL-02 e MEL-05 da RFC do Instituto SETES (11/11/2026), ambos de prioridad
   laudo, planilha, ordem de serviço assinada). A rastreabilidade pedida pela auditoria fica fora do
   sistema.
 
-Decisões do cliente (21/12/2026): os anexos **continuam públicos** (risco LGPD informado e aceito),
-com limite de **até 5 arquivos por envio, 5 MB cada**.
+Decisões do cliente: os anexos **continuam públicos** (risco LGPD informado e aceito, 21/12/2026),
+com limite de **até 10 arquivos por envio, 5 MB cada** (revisado pelo cliente; antes eram 5).
 
 ## What Changes
 
@@ -17,7 +17,7 @@ com limite de **até 5 arquivos por envio, 5 MB cada**.
   tabela própria, `TicketAttachment`, com a **origem** (abertura ou conclusão), quem enviou e quando.
   Uma migração copia os anexos atuais para a tabela nova; as colunas antigas ficam sem uso até uma
   limpeza futura.
-- **Abertura com até 5 arquivos**, 5 MB cada. Depois de aberto, quem abriu pode acrescentar novos
+- **Abertura com até 10 arquivos**, 5 MB cada. Depois de aberto, quem abriu pode acrescentar novos
   anexos e remover os que enviou, enquanto o chamado não estiver fechado. Some a ação "Substituir".
 - **Comprovação na conclusão.** O modal "Marcar como Resolvido" ganha um campo opcional de arquivos.
   A equipe que atende (o técnico atribuído, a gestão da área, o Admin) também pode anexar comprovação
@@ -25,7 +25,7 @@ com limite de **até 5 arquivos por envio, 5 MB cada**.
 - **Novos formatos**: DOC, XLS e XLSX, além de JPG, PNG, PDF e DOCX, nas duas origens.
 - **Histórico**: anexos acrescentados ou removidos depois da abertura entram no histórico como
   edição, com quem fez e os nomes dos arquivos.
-- **Listagem**: a coluna "Anexo" mostra a quantidade (📎 3) e leva ao detalhe.
+- **Listagem**: a coluna "Anexo" mostra a quantidade (📎 3).
 - Manual (`docs/manual/`) atualizado.
 
 ## Capabilities
@@ -37,7 +37,7 @@ Nenhuma.
 ### Modified Capabilities
 
 - `ticket-attachments`: vários anexos, origem, comprovação, novos formatos e remoção pelo autor do envio.
-- `ticket-creation`: até 5 arquivos na abertura.
+- `ticket-creation`: até 10 arquivos na abertura.
 - `ticket-management`: coluna e seções de anexos no detalhe.
 - `ticket-query`: forma dos anexos na API e escopo das novas rotas.
 
@@ -48,7 +48,7 @@ Nenhuma.
 - **Limite total de anexos por chamado**: o limite aprovado é por envio.
 - **Remoção das colunas antigas** de anexo no `Ticket`: fica para uma etapa posterior, que recopia
   o que restar antes de apagar.
-- Anexos em mensagens, miniaturas geradas no servidor e anexos no PDF do relatório.
+- Anexos em mensagens e no PDF do relatório.
 
 ## Impact
 
@@ -59,5 +59,5 @@ Nenhuma.
   A listagem devolve a contagem e o detalhe devolve a lista.
 - **Frontend**: Abrir Chamado, Detalhes (seções Anexos e Comprovação, modal de resolução),
   listagem e cards.
-- **Riscos**: mais arquivos públicos no bucket (aceito pelo cliente); a migração precisa terminar
-  antes de o novo código atender, o que já é garantido pelo `migrate deploy` na subida.
+- **Riscos**: mais arquivos públicos (aceito pelo cliente); 10 × 5 MB passa do limite de 32 MiB
+  por requisição do Cloud Run, então o navegador envia em lotes (design D9).

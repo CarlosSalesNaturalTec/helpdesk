@@ -69,11 +69,15 @@ A introdução do registro individual de anexos SHALL preservar todos os anexos 
 ## MODIFIED Requirements
 
 ### Requirement: Upload opcional de anexo na abertura do chamado
-O sistema SHALL permitir que quem abre um chamado anexe opcionalmente até 5 arquivos, enviados junto com os demais dados do chamado em uma única requisição. O chamado DEVE ser criado normalmente caso nenhum anexo seja fornecido. Se o armazenamento de qualquer um dos arquivos falhar, nenhum arquivo DEVE permanecer armazenado e o chamado NÃO DEVE ser criado.
+O sistema SHALL permitir que quem abre um chamado anexe opcionalmente até 10 arquivos, enviados junto com os demais dados do chamado. Quando o tamanho somado exceder o que cabe numa única requisição, a interface DEVE dividir o envio em lotes: o primeiro lote acompanha a criação do chamado e os demais são acrescentados em seguida, informando ao usuário os arquivos que não puderam ser enviados. O chamado DEVE ser criado normalmente caso nenhum anexo seja fornecido. Se o armazenamento de qualquer arquivo da requisição de criação falhar, nenhum arquivo dela DEVE permanecer armazenado e o chamado NÃO DEVE ser criado.
 
 #### Scenario: Abertura com anexo
 - **WHEN** um Solicitante preenche o formulário de abertura com todos os campos obrigatórios e seleciona três arquivos válidos
 - **THEN** o chamado é criado com status "Aberto" e os três arquivos são armazenados no Google Cloud Storage como anexos de abertura, cada um com a sua URL pública e os seus metadados
+
+#### Scenario: Abertura com arquivos que exigem mais de um lote
+- **WHEN** um usuário abre um chamado com 10 arquivos de 4 MB cada
+- **THEN** o chamado é criado e os 10 arquivos passam a constar como anexos de abertura, enviados em mais de uma requisição sem ação adicional do usuário
 
 #### Scenario: Abertura sem anexo
 - **WHEN** um Solicitante preenche o formulário de abertura sem selecionar nenhum arquivo
@@ -175,8 +179,8 @@ A API de chamados SHALL retornar, na listagem (`GET /api/tickets`), a quantidade
 ## REMOVED Requirements
 
 ### Requirement: Máximo de 1 anexo por chamado
-**Reason**: MEL-02 — o cliente pediu vários anexos por chamado; o limite aprovado é de até 5 arquivos por envio.
-**Migration**: substituído por "Upload opcional de anexo na abertura do chamado" (até 5 por envio) e "Inclusão de anexos depois da abertura".
+**Reason**: MEL-02 — o cliente pediu vários anexos por chamado; o limite aprovado é de até 10 arquivos por envio.
+**Migration**: substituído por "Upload opcional de anexo na abertura do chamado" (até 10 por envio) e "Inclusão de anexos depois da abertura".
 
 ### Requirement: Substituição de anexo pelo solicitante
 **Reason**: com vários anexos por chamado, substituir equivale a remover o arquivo errado e acrescentar o certo; a rota `PATCH /api/tickets/:id/anexo` deixa de existir.

@@ -11,7 +11,7 @@ autoria do direito de atendimento. Esta etapa reaproveita essa separação.
 
 **Goals:**
 
-- Até 5 arquivos por envio, 5 MB cada, em qualquer origem.
+- Até 10 arquivos por envio, 5 MB cada, em qualquer origem.
 - Separar os anexos de abertura dos de conclusão, com autor e data.
 - Permitir comprovação no próprio ato de resolver e também depois, até o fechamento.
 - Migrar os anexos existentes sem perda e sem quebrar a versão anterior durante o deploy.
@@ -57,7 +57,7 @@ os remanescentes (`WHERE NOT EXISTS`) antes do `DROP`. Isso fica registrado aqui
 ### D3. Tipos e limites centralizados no `shared`
 
 `shared` passa a exportar `ANEXO_TIPOS_PERMITIDOS`, `ANEXO_TIPOS_LABEL`, `ANEXO_EXTENSOES`
-(para o `accept` do input), `ANEXO_MAX_BYTES = 5 MB`, `ANEXO_MAX_POR_ENVIO = 5` e o
+(para o `accept` do input), `ANEXO_MAX_BYTES = 5 MB`, `ANEXO_MAX_POR_ENVIO = 10`, `ANEXO_MAX_BYTES_POR_REQUISICAO = 25 MiB` (D9) e o
 `AnexoOrigemEnum`. `backend/src/lib/attachment.ts` e as telas importam daí, eliminando as listas
 duplicadas de hoje. Tipos novos:
 
@@ -67,8 +67,8 @@ duplicadas de hoje. Tipos novos:
 
 Os três valem nas duas origens. Uma regra por origem complicaria a mensagem de erro sem ganho real.
 
-No servidor, o plugin multipart passa a ter `limits.files = 5`. O excesso dispara um `FilesLimitError`,
-que vira 400 "Envie no máximo 5 arquivos por vez". O mesmo vale para um arquivo acima de 5 MB
+No servidor, o plugin multipart passa a ter `limits.files = 10`. O excesso dispara um `FilesLimitError`,
+que vira 400 "Envie no máximo 10 arquivos por vez". O mesmo vale para um arquivo acima de 5 MB
 (`RequestFileTooLargeError` → 400 com a mensagem atual). Hoje esse caso chega truncado à validação.
 
 ### D4. Rotas
@@ -97,7 +97,7 @@ em `lib/attachment.ts` (`lerArquivosMultipart`, `enviarAnexos`) atende as duas r
 
 ### D5. Resolver com comprovação
 
-O modal "Marcar como Resolvido" ganha um seletor de até 5 arquivos. O frontend envia primeiro
+O modal "Marcar como Resolvido" ganha um seletor de até 10 arquivos. O frontend envia primeiro
 `POST /:id/anexos` (origem CONCLUSAO) e só depois `PATCH /:id/status`.
 
 - Se o envio falhar, o chamado **não** é resolvido e o erro aparece no modal.
@@ -136,6 +136,28 @@ anexada por X" ou "Anexo removido por X".
   - O autor vê "+ Adicionar anexos"; a equipe vê "+ Anexar comprovação".
 - **Listagem e card**: "📎 N" com link para o detalhe, ou "—".
 
+### D9. Envio em lotes por causa do limite do Cloud Run
+
+O Cloud Run recusa requisições HTTP/1 acima de **32 MiB**, e 10 arquivos de 5 MB somam 50 MB. O
+limite de 10 é do **envio** que o usuário faz, não de uma requisição. O navegador agrupa os
+arquivos em lotes de até 25 MiB, o que deixa folga para o envelope multipart, e manda um lote por
+requisição:
+
+- **Abertura**: o primeiro lote segue com o `POST /api/tickets`, que é atômico como antes. Os
+  lotes seguintes vão para `POST /:id/anexos` com origem ABERTURA, já como autor. Se um lote
+  seguinte falhar, o chamado já existe: a tela de confirmação informa quais arquivos não
+  subiram, e o usuário os reenvia por "+ Adicionar anexos" no detalhe.
+- **Comprovação**: os lotes sobem em sequência antes do `PATCH /status`. Qualquer falha
+  interrompe e o chamado não é resolvido. Os lotes que já subiram ficam visíveis na seção
+  "Comprovação" e não são reenviados na nova tentativa.
+
+O servidor não precisa conhecer os lotes: cada requisição respeita os mesmos limites (até 10
+arquivos de 5 MB). Na prática, os lotes só aparecem com arquivos grandes; fotos de celular
+comprimidas cabem num lote só.
+
+Alternativa descartada: upload direto ao GCS por URL assinada de escrita. Resolve o limite, mas
+exige CORS no bucket e uma etapa de confirmação, e isso destoa da decisão de manter o modelo atual.
+
 ## Risks / Trade-offs
 
 - **[Mais arquivos públicos]** Multiplica a exposição já aceita pelo cliente. → Mitigação: o
@@ -143,6 +165,8 @@ anexada por X" ou "Anexo removido por X".
   modelo (troca só a geração da URL).
 - **[Janela do deploy]** Um anexo gravado pela revisão antiga não aparece na nova. → Mitigação: a
   janela é de segundos e a limpeza futura recopia (D2).
+- **[Abertura parcialmente anexada]** Com lotes, um chamado pode nascer com só parte dos arquivos
+  (D9). → Mitigação: a confirmação lista os que faltaram e o detalhe permite reenviar.
 - **[Mudança de comportamento: miniatura]** Quem estava acostumado à imagem grande no detalhe
   precisa de um clique. → Mitigação: miniatura com tamanho razoável e indicação no manual.
 

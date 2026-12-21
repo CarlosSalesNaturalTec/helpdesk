@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Abertura de chamado com dados obrigatórios
-O sistema SHALL permitir que qualquer usuário autenticado abra um chamado informando: local do problema (obrigatório, mínimo 2, máximo 60 caracteres), descrição (obrigatória, mínimo 10, máximo 2000 caracteres), Setor (seleção obrigatória entre os setores ativos), Tipo de Problema (seleção obrigatória dependente do Setor escolhido) e, opcionalmente, até 5 arquivos anexos (até 5 MB cada; tipos: JPG, PNG, PDF, DOC, DOCX, XLS, XLSX).
+O sistema SHALL permitir que qualquer usuário autenticado abra um chamado informando: local do problema (obrigatório, mínimo 2, máximo 60 caracteres), descrição (obrigatória, mínimo 10, máximo 2000 caracteres), Setor (seleção obrigatória entre os setores ativos), Tipo de Problema (seleção obrigatória dependente do Setor escolhido) e, opcionalmente, até 10 arquivos anexos por envio (até 5 MB cada; tipos: JPG, PNG, PDF, DOC, DOCX, XLS, XLSX).
 
 O formulário NÃO DEVE solicitar um título: ele é derivado pelo servidor. Os dados cadastrais de quem abre (nome, e-mail, Unidade) DEVEM ser preenchidos automaticamente com base na sessão autenticada e NÃO DEVEM ser editáveis. O chamado é sempre aberto na Unidade de quem o abre.
 
@@ -16,12 +16,12 @@ A urgência NÃO DEVE ser solicitada ao Solicitante: o chamado aberto por ele na
 - **THEN** nenhum campo de título é apresentado e o campo "Onde está o problema?" ocupa o seu lugar entre os campos obrigatórios
 
 #### Scenario: Abertura com anexo opcional
-- **WHEN** um usuário preenche todos os campos obrigatórios e seleciona até 5 arquivos válidos
+- **WHEN** um usuário preenche todos os campos obrigatórios e seleciona até 10 arquivos válidos
 - **THEN** o chamado é criado com os arquivos armazenados no Google Cloud Storage e registrados como anexos de abertura do chamado
 
-#### Scenario: Mais de 5 arquivos no envio
-- **WHEN** um usuário seleciona 6 arquivos no formulário de abertura
-- **THEN** o formulário informa que o limite é de 5 arquivos por envio e não envia o chamado; uma requisição direta com 6 arquivos é recusada pelo servidor com HTTP 400, sem criar o chamado
+#### Scenario: Mais de 10 arquivos no envio
+- **WHEN** um usuário seleciona 11 arquivos no formulário de abertura
+- **THEN** o formulário informa que o limite é de 10 arquivos por envio e não envia o chamado; uma requisição direta com 11 arquivos é recusada pelo servidor com HTTP 400, sem criar o chamado
 
 #### Scenario: Campos obrigatórios não preenchidos
 - **WHEN** um usuário tenta abrir um chamado sem informar o local ou a descrição, ou sem selecionar Setor/Tipo de Problema
@@ -52,7 +52,7 @@ A urgência NÃO DEVE ser solicitada ao Solicitante: o chamado aberto por ele na
 - **THEN** o chamado é criado normalmente, com a urgência "A classificar"
 
 ### Requirement: API de criação de chamados desacoplada
-O sistema SHALL expor a lógica de criação de chamados através de uma API REST que NÃO depende da interface web. A interface web de "Abrir Chamado" DEVE consumir essa mesma API. O endpoint `POST /api/tickets` DEVE aceitar requisições `multipart/form-data` com campos de texto e o campo opcional de arquivo `anexos`, repetível até 5 vezes (o nome legado `anexo` continua aceito). Isso garante que canais alternativos (como chatbot) possam criar chamados com as mesmas validações, vinculação automática à Unidade do Solicitante, suporte a anexo e retorno do número do chamado.
+O sistema SHALL expor a lógica de criação de chamados através de uma API REST que NÃO depende da interface web. A interface web de "Abrir Chamado" DEVE consumir essa mesma API. O endpoint `POST /api/tickets` DEVE aceitar requisições `multipart/form-data` com campos de texto e o campo opcional de arquivo `anexos`, repetível até 10 vezes (o nome legado `anexo` continua aceito). Isso garante que canais alternativos (como chatbot) possam criar chamados com as mesmas validações, vinculação automática à Unidade do Solicitante, suporte a anexo e retorno do número do chamado.
 
 #### Scenario: UI web consome a API
 - **WHEN** o formulário web de abertura de chamado é submetido

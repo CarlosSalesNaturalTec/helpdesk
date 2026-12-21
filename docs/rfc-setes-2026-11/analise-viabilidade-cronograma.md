@@ -160,7 +160,8 @@ entram juntos.
 
 - MEL-05 acrescenta XLS/XLSX à lista branca (`lib/attachment.ts`), o upload no modal de
   "Resolver" e a exibição em uma seção "Comprovação" no detalhe do chamado.
-- Limites sugeridos: 5 MB por arquivo e até 5 arquivos por envio.
+- Limites: 5 MB por arquivo e até 10 arquivos por envio (revisado pelo cliente; a sugestão era 5).
+  Como 10 × 5 MB passa do limite de 32 MiB por requisição do Cloud Run, o navegador envia em lotes.
 
 > ⚠️ **Risco LGPD (já existe hoje, e o MEL-05 o agrava). Decisão do cliente em 21/12/2026:
 > manter como está. Risco informado e aceito; a URL assinada sai do escopo.** Os objetos no GCS são **públicos**:
@@ -322,7 +323,7 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 | 1 | BUG-02 | Aprovado: 5 falhas em 15 min ⇒ bloqueio de 5 min, aviso das tentativas restantes e botão "Desbloquear" (Gestor, Diretor, Admin). |
 | 2 | MEL-01 | Aprovado: o chamado nasce "A classificar". Reclassificam o técnico responsável, o Gestor, o Diretor e o Admin. |
 | 3 | MEL-04 | Transferem o Gestor, o Diretor, o Admin **e o Técnico**. Destino: qualquer setor e qualquer unidade. Entra na fila do destino. |
-| 4 | Anexos | **Manter públicos** (risco LGPD aceito). Limite: até 5 arquivos por envio, 5 MB cada. |
+| 4 | Anexos | **Manter públicos** (risco LGPD aceito). Limite: até 10 arquivos por envio, 5 MB cada (revisado pelo cliente; antes eram 5). |
 | 5 | MEL-08 | Aprovado: "Outro" + descrição. O cadastro é mantido pelo Admin, pelo Diretor e pelo Gestor da unidade. |
 | 6 | MEL-07 | **Cargo digitado livremente** (com normalização e sugestões; ver o MEL-07). |
 | 7 | MEL-10 | Aprovado: só na tela nesta leva. |

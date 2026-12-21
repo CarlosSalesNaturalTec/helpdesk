@@ -56,11 +56,11 @@ O sistema SHALL exibir a ação de remover apenas nos anexos enviados pelo próp
 ## ADDED Requirements
 
 ### Requirement: Comprovação no modal de resolução
-O modal "Marcar como Resolvido" SHALL oferecer um campo opcional para selecionar até 5 arquivos de comprovação, com a mesma validação de tipo e tamanho da abertura. Ao confirmar, os arquivos DEVEM ser enviados antes da mudança de status; se o envio falhar, o modal DEVE permanecer aberto com a mensagem de erro e o chamado NÃO DEVE mudar de status.
+O modal "Marcar como Resolvido" SHALL oferecer um campo opcional para selecionar até 10 arquivos de comprovação, com a mesma validação de tipo e tamanho da abertura. Ao confirmar, os arquivos DEVEM ser enviados antes da mudança de status; se o envio falhar, o modal DEVE permanecer aberto com a mensagem de erro e o chamado NÃO DEVE mudar de status.
 
 #### Scenario: Seleção de comprovação no modal
 - **WHEN** o Técnico atribuído abre o modal "Marcar como Resolvido"
-- **THEN** o modal apresenta, além do campo de solução, um campo "Comprovação (opcional)" que aceita até 5 arquivos
+- **THEN** o modal apresenta, além do campo de solução, um campo "Comprovação (opcional)" que aceita até 10 arquivos
 
 #### Scenario: Erro no envio mantém o modal
 - **WHEN** o envio da comprovação é recusado pelo servidor
