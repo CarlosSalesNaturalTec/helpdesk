@@ -148,7 +148,10 @@ async function computeCards(scope: ReportScope): Promise<ReportCards> {
   // 3. TMA com SQL Raw
   let tmaSql = `
     WITH resolvido_times AS (
-      SELECT "ticketId", MIN("criadoEm") as resolvido_em
+      -- E3: vale a hora informada pelo Técnico (content.resolvidoEm, ISO em UTC); resoluções
+      -- anteriores ao campo caem na hora do registro. A coluna é timestamp sem fuso em UTC.
+      SELECT "ticketId",
+             MIN(COALESCE((("content"->>'resolvidoEm')::timestamptz AT TIME ZONE 'UTC'), "criadoEm")) as resolvido_em
       FROM "TicketHistory"
       WHERE "type" = 'MUDANCA_STATUS' AND "content"->>'to' = 'RESOLVIDO'
       GROUP BY "ticketId"

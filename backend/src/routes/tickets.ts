@@ -9,6 +9,7 @@ import { armazenamentoConfigurado } from '../lib/storage.js';
 import { AnexoErro, lerMultipart, validarArquivos, enviarAnexos, apagarAnexos } from '../lib/attachment.js';
 import { resolveLocal, buildTicketTitulo } from '../lib/local.js';
 import { resolvePendenciaMotivo, listPendenciaMotivos } from '../lib/pendencia.js';
+import { inicioAtendimentoAtual } from '../lib/resolucao.js';
 import {
   createTicketSchema,
   ticketStatusSchema,
@@ -19,6 +20,7 @@ import {
   classificarUrgenciaSchema,
   URGENCIA_A_CLASSIFICAR,
   AnexoOrigemEnum,
+  validarHoraResolucao,
 } from '@helpdesk/shared';
 
 const MSG_ARMAZENAMENTO_AUSENTE = 'Configuração de armazenamento ausente (GCS_BUCKET_NAME).';
@@ -815,7 +817,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: parseResult.error.format() });
       }
 
-      const { status: newStatus, mensagem, solucao } = parseResult.data;
+      const { status: newStatus, mensagem, solucao, resolvidoEm: resolvidoEmInformado } = parseResult.data;
 
       // Bloquear caminhos que possuam endpoints dedicados
       if (newStatus === 'FECHADO' || newStatus === 'REABERTO') {
@@ -852,6 +854,18 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: 'O chamado deve possuir um Técnico atribuído para ser colocado Em Andamento.' });
       }
 
+      // Hora real da resolução (E3): a informada pelo Técnico, entre o início do atendimento
+      // atual e agora; sem o campo, vale a hora do registro. Fora de RESOLVIDO, é ignorada.
+      let resolvidoEm: Date | null = null;
+      if (newStatus === 'RESOLVIDO') {
+        const agora = new Date();
+        resolvidoEm = resolvidoEmInformado ? new Date(resolvidoEmInformado) : agora;
+        if (resolvidoEmInformado) {
+          const erro = validarHoraResolucao(resolvidoEm, await inicioAtendimentoAtual(ticket), agora);
+          if (erro) return reply.status(422).send({ error: erro });
+        }
+      }
+
       // Razão da Pendência: ao entrar em pendência, grava-se a grafia já usada no Tipo de
       // Ocorrência quando houver (para o <datalist> não acumular variações quase idênticas);
       // ao retomar, a coluna é zerada — ela responde "por que está parado agora", e manter a
@@ -870,6 +884,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
             ? { pendenciaMotivo: razaoPendencia }
             : newStatus === 'EM_ANDAMENTO'
             ? { pendenciaMotivo: null }
+            : newStatus === 'RESOLVIDO'
+            ? { resolvidoEm }
             : {}),
         },
       });
@@ -884,6 +900,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
             to: newStatus,
             mensagem: newStatus === 'AGUARDANDO' ? razaoPendencia ?? undefined : undefined,
             solucao: newStatus === 'RESOLVIDO' ? solucao : undefined,
+            resolvidoEm: resolvidoEm ? resolvidoEm.toISOString() : undefined,
           },
           authorId: user.id,
         },
@@ -1055,7 +1072,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const [updatedTicket] = await prisma.$transaction([
         prisma.ticket.update({
           where: { id },
-          data: { status: 'REABERTO' },
+          // A resolução anterior deixa de valer; o histórico preserva as duas horas dela.
+          data: { status: 'REABERTO', resolvidoEm: null },
         }),
         prisma.ticketHistory.create({
           data: {

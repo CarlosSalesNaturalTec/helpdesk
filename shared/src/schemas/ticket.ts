@@ -161,6 +161,8 @@ export const ticketStatusSchema = z
     status: TicketStatusEnum,
     mensagem: z.string().optional(),
     solucao: z.string().optional(),
+    /** Hora real do fim do serviço (só com `RESOLVIDO`). Ausente = a hora do registro. */
+    resolvidoEm: z.string().datetime({ offset: true, message: 'Data/hora de resolução inválida' }).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.status === 'AGUARDANDO') {
@@ -187,6 +189,44 @@ export const ticketStatusSchema = z
       });
     }
   });
+
+/** Folga para relógio de aparelho adiantado ao validar a hora de resolução. */
+export const RESOLUCAO_TOLERANCIA_FUTURO_MS = 2 * 60 * 1000;
+
+/** Fuso único do cliente, usado nas mensagens que citam horários. */
+export const FUSO_CLIENTE = 'America/Sao_Paulo';
+
+/** "21/12/2026 10:40" no fuso do cliente. */
+export function formatarDataHora(data: Date): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: FUSO_CLIENTE,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+    .format(data)
+    .replace(',', '');
+}
+
+/**
+ * Regra única dos limites da hora de resolução (design E3, D2), usada pelo servidor e
+ * pelo modal (que valida antes de subir a comprovação). O piso é o início do atendimento
+ * atual, comparado em minutos — o campo `datetime-local` não tem segundos. Devolve a
+ * mensagem de recusa, ou `null` quando a hora é aceita.
+ */
+export function validarHoraResolucao(resolvidoEm: Date, inicioAtendimento: Date, agora: Date = new Date()): string | null {
+  if (isNaN(resolvidoEm.getTime())) return 'Data/hora de resolução inválida.';
+  if (resolvidoEm.getTime() > agora.getTime() + RESOLUCAO_TOLERANCIA_FUTURO_MS) {
+    return 'A resolução não pode estar no futuro.';
+  }
+  const piso = Math.floor(inicioAtendimento.getTime() / 60000) * 60000;
+  if (resolvidoEm.getTime() < piso) {
+    return `A resolução não pode ser anterior a ${formatarDataHora(inicioAtendimento)}, quando o chamado entrou em atendimento.`;
+  }
+  return null;
+}
 
 export const assignTicketSchema = z.object({
   tecnicoId: z.number().int().positive().optional(),

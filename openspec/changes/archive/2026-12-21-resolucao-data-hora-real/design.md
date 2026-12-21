@@ -65,11 +65,16 @@ resolução do histórico, que é a vigente.
 
 ### D6. Frontend
 
-O modal "Resolver Chamado" ganha o campo `datetime-local`, iniciado com a hora local atual
-(`max` = agora, `min` = o piso calculado do histórico já carregado no detalhe). O cliente valida
-os dois limites **antes** de subir a comprovação (E2): sem isso, um horário recusado deixaria
-arquivos enviados num chamado que não foi resolvido. O valor segue em ISO (`toISOString()`).
-O servidor continua sendo a autoridade.
+O modal "Resolver Chamado" ganha o campo `datetime-local`, iniciado com a hora local em que o
+modal abre, e uma dica com o piso ("Entre 21/12/2026 09:00 (início do atendimento) e agora"),
+calculado do histórico já carregado no detalhe. O input **não** leva `min`/`max`: a validação
+nativa do navegador barraria o envio com uma mensagem genérica, sem dizer o limite. O cliente
+valida os dois limites com `validarHoraResolucao()` (shared) **antes** de subir a comprovação
+(E2): sem isso, um horário recusado deixaria arquivos enviados num chamado que não foi resolvido.
+
+Enquanto o técnico não altera o campo, nada é enviado e vale a hora do registro (D3): assim um
+modal deixado aberto não grava a hora de abertura do modal. Alterado, o valor segue em ISO
+(`toISOString()`). O servidor continua sendo a autoridade.
 
 O cabeçalho do detalhe mostra "Resolvido em" quando houver `resolvidoEm`. Na linha do tempo, a
 resolução exibe "Atendimento concluído às HH:mm (registrado às HH:mm)" quando as duas horas

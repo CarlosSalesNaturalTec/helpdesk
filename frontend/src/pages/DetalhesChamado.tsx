@@ -27,6 +27,8 @@ import {
   URGENCIA_LABELS,
   urgenciaLabel,
   urgenciaBadgeClass,
+  validarHoraResolucao,
+  formatarDataHora,
 } from '@helpdesk/shared';
 import type { NivelUrgenciaType } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
@@ -34,6 +36,20 @@ import { StarRating } from '../components/StarRating.js';
 import { apiClient } from '../api/client.js';
 import { SeletorAnexos } from '../components/SeletorAnexos.js';
 import { SecaoAnexos } from '../components/SecaoAnexos.js';
+
+/** Data no formato do `<input type="datetime-local">`, na hora local do aparelho. */
+function paraDatetimeLocal(data: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}T${p(data.getHours())}:${p(data.getMinutes())}`;
+}
+
+/** "10:40" no mesmo dia; "20/12/2026 10:40" quando o dia muda em relação à referência. */
+function horaCurta(data: Date, referencia: Date): string {
+  const mesmoDia = data.toDateString() === referencia.toDateString();
+  return data.toLocaleString('pt-BR', mesmoDia
+    ? { hour: '2-digit', minute: '2-digit' }
+    : { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
 export const DetalhesChamado: React.FC = () => {
   const { id: paramId } = useParams<{ id: string }>();
@@ -66,6 +82,10 @@ export const DetalhesChamado: React.FC = () => {
 
   // Comprovação escolhida no modal "Marcar como Resolvido" (MEL-05)
   const [comprovacao, setComprovacao] = useState<File[]>([]);
+  // Data/Hora de Resolução (E3): nasce com a hora em que o modal abre. Enquanto o Técnico não
+  // a altera, nada é enviado e o servidor usa a hora do registro (design, D3).
+  const [horaResolucao, setHoraResolucao] = useState('');
+  const [horaResolucaoEditada, setHoraResolucaoEditada] = useState(false);
   const [erroResolucao, setErroResolucao] = useState<string | null>(null);
 
   // Queries
@@ -242,13 +262,38 @@ export const DetalhesChamado: React.FC = () => {
   // Resolver com comprovação: os arquivos sobem antes da mudança de status. Se o envio falhar,
   // o chamado não é resolvido e o modal continua aberto (design da E2, D5). Arquivos que já
   // subiram saem da seleção, para a nova tentativa não reenviá-los.
+  // Início do atendimento atual: piso da hora de resolução (mesma regra do servidor,
+  // `lib/resolucao.ts`). A última atribuição ou retomada para Em Andamento; senão, a abertura.
+  const inicioAtendimento = (() => {
+    const marcos = (history ?? []).filter(
+      (h: any) => h.type === 'ATRIBUICAO' || (h.type === 'MUDANCA_STATUS' && h.content?.to === 'EM_ANDAMENTO'),
+    );
+    const ultimo = marcos.reduce<string | null>((acc, h: any) => (!acc || h.criadoEm > acc ? h.criadoEm : acc), null);
+    return new Date(ultimo ?? ticket?.criadoEm ?? 0);
+  })();
+
+  const abrirResolucao = () => {
+    setHoraResolucao(paraDatetimeLocal(new Date()));
+    setHoraResolucaoEditada(false);
+    setShowStatusModal('RESOLVIDO');
+  };
+
   const resolverMutation = useMutation({
     mutationFn: async () => {
+      // Valida a hora antes de subir a comprovação: um horário recusado depois do envio
+      // deixaria arquivos num chamado que não foi resolvido (design, D6).
+      let resolvidoEm: string | undefined;
+      if (horaResolucaoEditada) {
+        const informada = new Date(horaResolucao);
+        const erro = validarHoraResolucao(informada, inicioAtendimento);
+        if (erro) throw new Error(erro);
+        resolvidoEm = informada.toISOString();
+      }
       if (comprovacao.length > 0) {
         await adicionarAnexos(id, 'CONCLUSAO', comprovacao);
         setComprovacao([]);
       }
-      return updateTicketStatus(id, { status: 'RESOLVIDO', solucao: statusSolution });
+      return updateTicketStatus(id, { status: 'RESOLVIDO', solucao: statusSolution, resolvidoEm });
     },
     onSuccess: () => {
       setShowStatusModal(null);
@@ -257,7 +302,7 @@ export const DetalhesChamado: React.FC = () => {
       invalidateQueries();
     },
     onError: (err: any) => {
-      setErroResolucao(err.response?.data?.error || 'Não foi possível resolver o chamado.');
+      setErroResolucao(err.response?.data?.error || err.message || 'Não foi possível resolver o chamado.');
       invalidateQueries();
     },
   });
@@ -371,6 +416,11 @@ export const DetalhesChamado: React.FC = () => {
             {content.mensagem && (
               <div style={{ marginTop: '8px', padding: '8px 12px', background: 'var(--hue-purple-bg)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--hue-purple-text)', color: 'var(--hue-purple-text)' }}>
                 <strong>Razão da Pendência:</strong> {content.mensagem}
+              </div>
+            )}
+            {content.resolvidoEm && Math.abs(new Date(content.resolvidoEm).getTime() - new Date(item.criadoEm).getTime()) >= 60_000 && (
+              <div style={{ marginTop: '8px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                🕒 Atendimento concluído às <strong>{horaCurta(new Date(content.resolvidoEm), new Date(item.criadoEm))}</strong> (registrado às {horaCurta(new Date(item.criadoEm), new Date(content.resolvidoEm))})
               </div>
             )}
             {content.solucao && (
@@ -676,6 +726,9 @@ export const DetalhesChamado: React.FC = () => {
               <div>
                 <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Datas</span>
                 <span style={{ display: 'block', fontSize: '13px' }}>Abertura: <strong>{formatData(ticket.criadoEm)}</strong></span>
+                {ticket.resolvidoEm && (
+                  <span style={{ display: 'block', fontSize: '13px', marginTop: '4px' }}>Resolvido em: <strong>{formatData(ticket.resolvidoEm)}</strong></span>
+                )}
                 <span style={{ display: 'block', fontSize: '13px', marginTop: '4px' }}>Atualizado: <strong>{formatData(ticket.atualizadoEm)}</strong></span>
               </div>
             </div>
@@ -862,7 +915,7 @@ export const DetalhesChamado: React.FC = () => {
                     </button>
                     <button
                       className="btn btn-primary"
-                      onClick={() => setShowStatusModal('RESOLVIDO')}
+                      onClick={abrirResolucao}
                       style={{ width: '100%', backgroundColor: 'var(--success)', boxShadow: '0 4px 14px var(--success-glow)' }}
                     >
                       ✓ Marcar como Resolvido
@@ -1025,6 +1078,26 @@ export const DetalhesChamado: React.FC = () => {
                     onChange={(e) => setStatusSolution(e.target.value)}
                     required
                   ></textarea>
+                  <label className="form-label" htmlFor="hora-resolucao" style={{ marginTop: '16px' }}>
+                    Data/Hora de Resolução <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(quando o serviço terminou)</span>
+                  </label>
+                  <input
+                    id="hora-resolucao"
+                    type="datetime-local"
+                    className="input-field"
+                    value={horaResolucao}
+                    onChange={(e) => {
+                      setHoraResolucao(e.target.value);
+                      setHoraResolucaoEditada(true);
+                    }}
+                    disabled={resolverMutation.isPending}
+                    required
+                  />
+                  {/* Sem min/max no input: a validação nativa do navegador barraria o envio com
+                      uma mensagem genérica; a nossa informa o limite (validarHoraResolucao). */}
+                  <small style={{ display: 'block', marginTop: '4px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                    Entre {formatarDataHora(inicioAtendimento)} (início do atendimento) e agora.
+                  </small>
                   <label className="form-label" htmlFor="comprovacao-input" style={{ marginTop: '16px' }}>
                     Comprovação <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opcional — foto do reparo, laudo, ordem de serviço)</span>
                   </label>
@@ -1052,7 +1125,7 @@ export const DetalhesChamado: React.FC = () => {
                     statusMutation.isPending ||
                     resolverMutation.isPending ||
                     (showStatusModal === 'AGUARDANDO' && statusMessage.trim().length < 2) ||
-                    (showStatusModal === 'RESOLVIDO' && statusSolution.trim().length < 10)
+                    (showStatusModal === 'RESOLVIDO' && (statusSolution.trim().length < 10 || !horaResolucao))
                   }
                 >
                   {statusMutation.isPending || resolverMutation.isPending ? 'Processando...' : 'Confirmar'}

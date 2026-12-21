@@ -28,6 +28,10 @@ import {
   statusBadgeClass,
   MIN_PENDENCIA_MOTIVO_LENGTH,
   MAX_PENDENCIA_MOTIVO_LENGTH,
+  RESOLUCAO_TOLERANCIA_FUTURO_MS,
+  FUSO_CLIENTE,
+  formatarDataHora,
+  validarHoraResolucao,
 } from './schemas/ticket.js';
 import {
   falhaReferenciaSchema,
@@ -68,6 +72,10 @@ export {
   statusBadgeClass,
   MIN_PENDENCIA_MOTIVO_LENGTH,
   MAX_PENDENCIA_MOTIVO_LENGTH,
+  RESOLUCAO_TOLERANCIA_FUTURO_MS,
+  FUSO_CLIENTE,
+  formatarDataHora,
+  validarHoraResolucao,
   MANAGEABLE_ROLES,
   canManageRole,
   falhaReferenciaSchema,

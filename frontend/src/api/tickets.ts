@@ -39,6 +39,8 @@ export interface Ticket {
    * retomada; nula também nos chamados anteriores à coluna.
    */
   pendenciaMotivo?: string | null;
+  /** Hora real do fim do serviço, informada ao resolver; nula até a resolução e após reabrir. */
+  resolvidoEm?: string | null;
   solicitanteId: number;
   tecnicoId: number | null;
   unidadeId: number;
