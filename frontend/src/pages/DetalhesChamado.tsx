@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -11,8 +11,7 @@ import {
   closeTicket,
   adminCloseTicket,
   reopenTicket,
-  replaceAttachment,
-  removeAttachment,
+  adicionarAnexos,
   updateTicketLocal,
   classificarUrgencia,
   getLocais,
@@ -33,6 +32,8 @@ import type { NivelUrgenciaType } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { StarRating } from '../components/StarRating.js';
 import { apiClient } from '../api/client.js';
+import { SeletorAnexos } from '../components/SeletorAnexos.js';
+import { SecaoAnexos } from '../components/SecaoAnexos.js';
 
 export const DetalhesChamado: React.FC = () => {
   const { id: paramId } = useParams<{ id: string }>();
@@ -63,9 +64,9 @@ export const DetalhesChamado: React.FC = () => {
   const [localDraft, setLocalDraft] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  // Estados para gerenciamento de anexo
-  const [showRemoveAnexoModal, setShowRemoveAnexoModal] = useState(false);
-  const anexoInputRef = useRef<HTMLInputElement>(null);
+  // Comprovação escolhida no modal "Marcar como Resolvido" (MEL-05)
+  const [comprovacao, setComprovacao] = useState<File[]>([]);
+  const [erroResolucao, setErroResolucao] = useState<string | null>(null);
 
   // Queries
   const { data: ticket, isLoading: loadingTicket, isError: ticketError } = useQuery({
@@ -238,40 +239,28 @@ export const DetalhesChamado: React.FC = () => {
     setLocalError(null);
   };
 
-  // Mutations de Anexo
-  const replaceAnexoMutation = useMutation({
-    mutationFn: (file: File) => replaceAttachment(id, file),
+  // Resolver com comprovação: os arquivos sobem antes da mudança de status. Se o envio falhar,
+  // o chamado não é resolvido e o modal continua aberto (design da E2, D5). Arquivos que já
+  // subiram saem da seleção, para a nova tentativa não reenviá-los.
+  const resolverMutation = useMutation({
+    mutationFn: async () => {
+      if (comprovacao.length > 0) {
+        await adicionarAnexos(id, 'CONCLUSAO', comprovacao);
+        setComprovacao([]);
+      }
+      return updateTicketStatus(id, { status: 'RESOLVIDO', solucao: statusSolution });
+    },
     onSuccess: () => {
+      setShowStatusModal(null);
+      setStatusSolution('');
+      setErroResolucao(null);
       invalidateQueries();
     },
-    onError: (err: any) => setActionError(err.response?.data?.error || 'Erro ao substituir anexo.'),
-  });
-
-  const removeAnexoMutation = useMutation({
-    mutationFn: () => removeAttachment(id),
-    onSuccess: () => {
-      setShowRemoveAnexoModal(false);
+    onError: (err: any) => {
+      setErroResolucao(err.response?.data?.error || 'Não foi possível resolver o chamado.');
       invalidateQueries();
     },
-    onError: (err: any) => setActionError(err.response?.data?.error || 'Erro ao remover anexo.'),
   });
-
-  const handleReplaceAnexo = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const ALLOWED = ['image/jpeg', 'image/png', 'application/pdf',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
-    if (!ALLOWED.includes(file.type)) {
-      setActionError('Tipo de arquivo não permitido. Tipos aceitos: JPG, PNG, PDF, DOCX');
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setActionError('O arquivo excede o tamanho máximo de 5 MB');
-      return;
-    }
-    setActionError(null);
-    replaceAnexoMutation.mutate(file);
-  };
 
   if (loadingTicket) {
     return (
@@ -336,6 +325,16 @@ export const DetalhesChamado: React.FC = () => {
     inScope &&
     (user?.role === 'TECNICO' ? ticket.tecnicoId === user?.id : isGestorOuDiretor || isAdmin);
 
+  // Anexos (MEL-02/05): quem abriu acrescenta à abertura até o fechamento; a comprovação é da
+  // equipe que atende (Técnico só o atribuído), com o chamado em andamento, pendente ou resolvido.
+  const anexosAbertura = (ticket.anexos ?? []).filter((a) => a.origem === 'ABERTURA');
+  const anexosConclusao = (ticket.anexos ?? []).filter((a) => a.origem === 'CONCLUSAO');
+  const canAddAnexos = isAuthor && ticket.status !== 'FECHADO';
+  const canComprovar =
+    inScope &&
+    (user?.role === 'TECNICO' ? ticket.tecnicoId === user?.id : isGestorOuDiretor || isAdmin) &&
+    ['EM_ANDAMENTO', 'AGUARDANDO', 'RESOLVIDO'].includes(ticket.status);
+
   const renderHistoryContent = (item: any) => {
     const content = item.content as any;
     switch (item.type) {
@@ -346,6 +345,11 @@ export const DetalhesChamado: React.FC = () => {
             <div style={{ marginTop: '8px', padding: '12px', background: 'var(--bg-surface-subtle)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--primary)' }}>
               {content.descricao}
             </div>
+            {Array.isArray(content.anexos) && content.anexos.length > 0 && (
+              <div style={{ marginTop: '6px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                📎 {content.anexos.join(', ')}
+              </div>
+            )}
           </div>
         );
       case 'ATRIBUICAO':
@@ -413,6 +417,16 @@ export const DetalhesChamado: React.FC = () => {
                   De <strong>{urgenciaLabel(content.de)}</strong> para <strong>{urgenciaLabel(content.para)}</strong>
                 </div>
               </>
+            ) : content.campo === 'anexos' ? (
+              <>
+                {content.para
+                  ? content.origem === 'CONCLUSAO' ? 'Comprovação anexada' : 'Anexos adicionados'
+                  : content.origem === 'CONCLUSAO' ? 'Comprovação removida' : 'Anexo removido'}{' '}
+                por <strong>{content.editadoPor}</strong>.
+                <div style={{ marginTop: '8px', padding: '8px 12px', background: 'var(--hue-green-bg)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--success)' }}>
+                  {content.para ?? content.de}
+                </div>
+              </>
             ) : content.campo === 'local' ? (
               <>
                 Local do chamado corrigido por <strong>{content.editadoPor}</strong>.
@@ -455,6 +469,7 @@ export const DetalhesChamado: React.FC = () => {
 
   const getMarkerIcon = (type: string, content?: any) => {
     if (type === 'EDICAO' && content?.campo === 'urgencia') return '⚡';
+    if (type === 'EDICAO' && content?.campo === 'anexos') return '📎';
     switch (type) {
       case 'ABERTURA': return '📥';
       case 'ATRIBUICAO':
@@ -682,86 +697,32 @@ export const DetalhesChamado: React.FC = () => {
               </p>
             </div>
 
-            {/* Seção de Anexo */}
-            {ticket.anexoUrl && (
-              <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
-                <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '12px', fontSize: '14px', fontWeight: 500 }}>Anexo</span>
-
-                {/* Imagem inline */}
-                {ticket.anexoTipo?.startsWith('image/') && (
-                  <img
-                    src={ticket.anexoUrl}
-                    alt={ticket.anexoNome || 'Anexo'}
-                    style={{ maxWidth: '100%', borderRadius: '8px', border: '1px solid var(--border)', display: 'block' }}
-                  />
-                )}
-
-                {/* PDF */}
-                {ticket.anexoTipo === 'application/pdf' && (
-                  <a
-                    href={ticket.anexoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn btn-secondary"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-                  >
-                    📄 Abrir PDF — {ticket.anexoNome}
-                  </a>
-                )}
-
-                {/* DOCX */}
-                {ticket.anexoTipo === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' && (
-                  <a
-                    href={ticket.anexoUrl}
-                    download={ticket.anexoNome}
-                    className="btn btn-secondary"
-                    style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-                  >
-                    📝 Baixar Documento — {ticket.anexoNome}
-                  </a>
-                )}
-
-                {/* Botões de Gerenciamento (apenas para o solicitante dono do chamado) */}
-                {isAuthor && (
-                  <div style={{ display: 'flex', gap: '12px', marginTop: '16px', flexWrap: 'wrap' }}>
-                    <button
-                      className="btn btn-secondary"
-                      style={{ fontSize: '13px' }}
-                      onClick={() => anexoInputRef.current?.click()}
-                      disabled={replaceAnexoMutation.isPending}
-                    >
-                      {replaceAnexoMutation.isPending ? 'Substituindo...' : '🔄 Substituir Anexo'}
-                    </button>
-                    <button
-                      className="btn btn-danger"
-                      style={{ fontSize: '13px' }}
-                      onClick={() => setShowRemoveAnexoModal(true)}
-                      disabled={removeAnexoMutation.isPending}
-                    >
-                      🗑 Remover Anexo
-                    </button>
-                    {/* Input de arquivo oculto para substituição */}
-                    <input
-                      ref={anexoInputRef}
-                      type="file"
-                      accept=".jpg,.jpeg,.png,.pdf,.docx"
-                      style={{ display: 'none' }}
-                      onChange={handleReplaceAnexo}
-                      onClick={(e) => { (e.target as HTMLInputElement).value = ''; }}
-                    />
-                  </div>
-                )}
-              </div>
+            {/* Anexos da abertura e comprovação da conclusão (MEL-02, MEL-05) */}
+            {(anexosAbertura.length > 0 || canAddAnexos) && (
+              <SecaoAnexos
+                ticketId={ticket.id}
+                origem="ABERTURA"
+                titulo="Anexos"
+                anexos={anexosAbertura}
+                usuarioId={user?.id}
+                editavel={ticket.status !== 'FECHADO'}
+                podeAdicionar={canAddAnexos}
+                textoAdicionar="+ Adicionar anexos"
+                onAlterado={invalidateQueries}
+              />
             )}
-
-            {/* Seção de Anexo — Quando não há anexo e o solicitante pode adicionar */}
-            {!ticket.anexoUrl && isAuthor && (
-              <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
-                <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 500 }}>Anexo</span>
-                <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>
-                  Este chamado não possui anexo.
-                </p>
-              </div>
+            {(anexosConclusao.length > 0 || canComprovar) && (
+              <SecaoAnexos
+                ticketId={ticket.id}
+                origem="CONCLUSAO"
+                titulo="Comprovação"
+                anexos={anexosConclusao}
+                usuarioId={user?.id}
+                editavel={ticket.status !== 'FECHADO'}
+                podeAdicionar={canComprovar}
+                textoAdicionar="+ Anexar comprovação"
+                onAlterado={invalidateQueries}
+              />
             )}
           </div>
 
@@ -1018,7 +979,8 @@ export const DetalhesChamado: React.FC = () => {
               if (showStatusModal === 'AGUARDANDO') {
                 statusMutation.mutate({ status: 'AGUARDANDO', mensagem: statusMessage });
               } else {
-                statusMutation.mutate({ status: 'RESOLVIDO', solucao: statusSolution });
+                setErroResolucao(null);
+                resolverMutation.mutate();
               }
             }}>
               {showStatusModal === 'AGUARDANDO' ? (
@@ -1063,6 +1025,13 @@ export const DetalhesChamado: React.FC = () => {
                     onChange={(e) => setStatusSolution(e.target.value)}
                     required
                   ></textarea>
+                  <label className="form-label" htmlFor="comprovacao-input" style={{ marginTop: '16px' }}>
+                    Comprovação <span style={{ color: 'var(--text-muted)', fontWeight: 400 }}>(opcional — foto do reparo, laudo, ordem de serviço)</span>
+                  </label>
+                  <SeletorAnexos arquivos={comprovacao} onChange={setComprovacao} disabled={resolverMutation.isPending} inputId="comprovacao-input" />
+                  {erroResolucao && (
+                    <p role="alert" style={{ color: 'var(--danger-main)', fontSize: '13px', marginTop: '8px' }}>⚠ {erroResolucao}</p>
+                  )}
                 </div>
               )}
 
@@ -1071,6 +1040,8 @@ export const DetalhesChamado: React.FC = () => {
                   setShowStatusModal(null);
                   setStatusMessage('');
                   setStatusSolution('');
+                  setComprovacao([]);
+                  setErroResolucao(null);
                 }}>
                   Cancelar
                 </button>
@@ -1079,11 +1050,12 @@ export const DetalhesChamado: React.FC = () => {
                   className="btn btn-primary"
                   disabled={
                     statusMutation.isPending ||
+                    resolverMutation.isPending ||
                     (showStatusModal === 'AGUARDANDO' && statusMessage.trim().length < 2) ||
                     (showStatusModal === 'RESOLVIDO' && statusSolution.trim().length < 10)
                   }
                 >
-                  {statusMutation.isPending ? 'Processando...' : 'Confirmar'}
+                  {statusMutation.isPending || resolverMutation.isPending ? 'Processando...' : 'Confirmar'}
                 </button>
               </div>
             </form>
@@ -1220,35 +1192,6 @@ export const DetalhesChamado: React.FC = () => {
         </div>
       )}
 
-      {/* Modal Confirmar Remoção de Anexo */}
-      {showRemoveAnexoModal && (
-        <div className="modal-overlay">
-          <div className="glass-panel modal-content" style={{ textAlign: 'center' }}>
-            <h3 style={{ fontSize: '20px', marginBottom: '12px' }}>Remover Anexo</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '24px' }}>
-              Tem certeza que deseja remover o anexo <strong>{ticket.anexoNome}</strong>? Esta ação não pode ser desfeita.
-            </p>
-            <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setShowRemoveAnexoModal(false)}
-                disabled={removeAnexoMutation.isPending}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                className="btn btn-danger"
-                onClick={() => removeAnexoMutation.mutate()}
-                disabled={removeAnexoMutation.isPending}
-              >
-                {removeAnexoMutation.isPending ? 'Removendo...' : 'Confirmar Remoção'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
     </main>
   );

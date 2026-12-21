@@ -32,6 +32,10 @@ Além de consertar uma sala trocada, isso serve para **padronizar grafias**: com
 
 O título do chamado é recomposto com o novo local e a alteração fica no histórico, com autor, data e os valores anterior e novo. Havendo Técnico atribuído, ele é notificado (in-app e e-mail) da mudança — o Solicitante não é, para não gerar ruído com uma correção apenas ortográfica.
 
+## Comprovação do serviço
+
+Gestor e Diretor podem anexar a comprovação de um chamado do seu escopo com **+ Anexar comprovação**, na tela do chamado, enquanto ele estiver Em Andamento, Pendente ou Resolvido — por exemplo, a ordem de serviço que chegou assinada depois da resolução. Cada arquivo só pode ser removido por quem o enviou. Veja [Anexos](../funcionalidades/anexos.md).
+
 ## Fechamento administrativo
 
 Além do fechamento normal (feito pelo Solicitante com avaliação), Gestor, Diretor e Administrador podem executar um **fechamento administrativo**, que encerra o chamado sem passar pela pesquisa de satisfação — útil quando o Solicitante não responde ou o chamado precisa ser encerrado por outro motivo administrativo. O Gestor só pode fechar chamados da sua própria área. O Solicitante é notificado do encerramento.

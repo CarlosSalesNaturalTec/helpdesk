@@ -46,7 +46,7 @@ Essa decisão é sua de propósito: o tempo em Pendente é descontado do Tempo M
 
 ## Resolver um chamado
 
-Para marcar como **Resolvido**, descreva a solução aplicada (mínimo de 10 caracteres). Quem abriu o chamado é notificado e pode finalizá-lo com uma avaliação ou reabri-lo se o problema persistir.
+Para marcar como **Resolvido**, descreva a solução aplicada (mínimo de 10 caracteres) e, se quiser, anexe a **comprovação** do serviço — foto do reparo, laudo, planilha ou ordem de serviço, até 10 arquivos. Se o envio da comprovação falhar, o chamado não é resolvido e o modal continua aberto para nova tentativa. A comprovação também pode ser anexada depois, com **+ Anexar comprovação**, até o chamado ser fechado (veja [Anexos](../funcionalidades/anexos.md)). Quem abriu o chamado é notificado e pode finalizá-lo com uma avaliação ou reabri-lo se o problema persistir.
 
 ## Corrigir o local do chamado
 

@@ -1,5 +1,9 @@
 import Fastify from 'fastify';
 import multipart from '@fastify/multipart';
+import path from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { ANEXO_MAX_BYTES, ANEXO_MAX_POR_ENVIO } from '@helpdesk/shared';
+import { DEV_ANEXOS_PREFIXO } from './lib/storage.js';
 import { authRoutes } from './routes/auth.js';
 import { unidadeRoutes } from './routes/unidades.js';
 import { usuarioRoutes } from './routes/usuarios.js';
@@ -13,12 +17,33 @@ import { telemetriaRoutes } from './routes/telemetria.js';
 
 const fastify = Fastify({ logger: true });
 
-// Plugin de upload multipart (limite de 5 MB por arquivo)
+// Plugin de upload multipart: até 10 arquivos de 5 MB por requisição (limites no shared).
 fastify.register(multipart, {
   limits: {
-    fileSize: 5 * 1024 * 1024, // 5 MB
+    fileSize: ANEXO_MAX_BYTES,
+    files: ANEXO_MAX_POR_ENVIO,
   },
 });
+
+// Desenvolvimento sem GCS: serve os anexos gravados na pasta ANEXOS_DIR_LOCAL (ver lib/storage.ts).
+// Nunca é registrada quando há bucket configurado.
+if (!process.env.GCS_BUCKET_NAME && process.env.ANEXOS_DIR_LOCAL) {
+  const base = path.resolve(process.env.ANEXOS_DIR_LOCAL);
+  const tipos: Record<string, string> = {
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.pdf': 'application/pdf',
+  };
+  fastify.get(`${DEV_ANEXOS_PREFIXO}*`, async (request, reply) => {
+    const relativo = decodeURIComponent((request.params as { '*': string })['*']);
+    const arquivo = path.resolve(base, relativo);
+    if (!arquivo.startsWith(base + path.sep)) return reply.status(404).send();
+    try {
+      const conteudo = await readFile(arquivo);
+      return reply.type(tipos[path.extname(arquivo).toLowerCase()] ?? 'application/octet-stream').send(conteudo);
+    } catch {
+      return reply.status(404).send();
+    }
+  });
+}
 
 
 // CORS Hook

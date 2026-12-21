@@ -58,16 +58,15 @@ export const TicketCard: React.FC<TicketCardProps> = ({ ticket, isSolicitante })
       </div>
 
       <div className="ticket-card-footer">
-        {ticket.anexoUrl ? (
-          <a
-            href={ticket.anexoUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={ticket.anexoNome || 'Ver anexo'}
-            style={{ fontSize: '18px', textDecoration: 'none' }}
+        {ticket.anexosCount ? (
+          <Link
+            to={`/chamados/${ticket.id}`}
+            title={`${ticket.anexosCount} anexo(s)`}
+            aria-label={`${ticket.anexosCount} anexo(s)`}
+            style={{ fontSize: '14px', textDecoration: 'none', color: 'var(--text-main)' }}
           >
-            {ticket.anexoTipo?.startsWith('image/') ? '🖼️' : '📄'}
-          </a>
+            📎 {ticket.anexosCount}
+          </Link>
         ) : (
           <span />
         )}

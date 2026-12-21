@@ -21,4 +21,4 @@ yarn-error.log*
 .idea/
 .agent
 .gemini
-instructions.json
+instructions.json.anexos-dev/

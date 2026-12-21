@@ -17,7 +17,7 @@ Os filtros se combinam entre si: por exemplo, urgência Crítica com os status A
 ## Colunas da listagem
 
 A tabela traz o número do chamado, o **Local**, o Tipo de Ocorrência, o Tipo de Problema, o
-Solicitante (exceto para o próprio Solicitante), o status, a urgência, o anexo, a data de abertura
+Solicitante (exceto para o próprio Solicitante), o status, a urgência, a quantidade de anexos (📎), a data de abertura
 e o tempo em aberto. Em telas estreitas, a tabela dá lugar a cards com as mesmas informações.
 
 Chamados abertos antes da existência do campo de local exibem um traço na coluna **Local**.

@@ -7,7 +7,20 @@ import type {
   AssignTicketInput,
   SatisfactionInput,
 } from '@helpdesk/shared';
-import type { URGENCIA_A_CLASSIFICAR } from '@helpdesk/shared';
+import type { URGENCIA_A_CLASSIFICAR, AnexoOrigem } from '@helpdesk/shared';
+import { dividirEmLotes } from '@helpdesk/shared';
+
+/** Um arquivo anexado ao chamado (E2). */
+export interface Anexo {
+  id: number;
+  origem: AnexoOrigem;
+  url: string;
+  nome: string;
+  tipo: string;
+  tamanho: number;
+  criadoEm: string;
+  enviadoPor: { id: number; nome: string };
+}
 
 export interface Ticket {
   id: number;
@@ -38,11 +51,10 @@ export interface Ticket {
   unidade: { id: number; nome: string };
   sector?: { id: number; nome: string };
   problemType?: { id: number; nome: string };
-  // Campos de anexo (opcionais — null quando não há anexo)
-  anexoUrl?: string | null;
-  anexoNome?: string | null;
-  anexoTipo?: string | null;
-  anexoTamanho?: number | null;
+  /** Só no detalhe: anexos de abertura e de conclusão, em ordem de envio. */
+  anexos?: Anexo[];
+  /** Só na listagem: quantidade de anexos, somadas as origens. */
+  anexosCount?: number;
 }
 
 export interface TicketHistory {
@@ -75,36 +87,62 @@ export interface CreateTicketInput {
   problemTypeId: number;
   /** Ausente = "A classificar". O Solicitante nunca envia (MEL-01). */
   urgencia?: string;
-  anexo?: File | null;
+  /** Até 10 arquivos (ANEXO_MAX_POR_ENVIO). */
+  anexos?: File[];
+}
+
+export interface CreateTicketResult {
+  id: number;
+  numero: string;
+  status: string;
+  criadoEm: string;
+  message: string;
+  /** Arquivos que não subiram nos lotes seguintes ao primeiro: o chamado existe sem eles. */
+  anexosNaoEnviados: File[];
+}
+
+function formDataDeArquivos(arquivos: File[], extras: Record<string, string> = {}) {
+  const formData = new FormData();
+  for (const [k, v] of Object.entries(extras)) formData.append(k, v);
+  for (const a of arquivos) formData.append('anexos', a);
+  return formData;
 }
 
 /**
  * Cria um chamado via multipart/form-data.
- * Inclui arquivo opcional no campo "anexo".
+ *
+ * O Cloud Run recusa requisições acima de 32 MiB, e 10 arquivos de 5 MB passam disso: os arquivos
+ * são divididos em lotes (design da E2, D9). O primeiro lote acompanha a criação, que é atômica;
+ * os demais são acrescentados como anexos de abertura. Uma falha nesses lotes não desfaz o
+ * chamado — os arquivos que não subiram voltam em `anexosNaoEnviados`.
  */
-export const createTicket = async (data: CreateTicketInput) => {
-  const formData = new FormData();
-  formData.append('local', data.local);
-  formData.append('descricao', data.descricao);
-  formData.append('sectorId', String(data.sectorId));
-  formData.append('problemTypeId', String(data.problemTypeId));
-  if (data.urgencia) {
-    formData.append('urgencia', data.urgencia);
-  }
-  if (data.anexo) {
-    formData.append('anexo', data.anexo);
-  }
+export const createTicket = async (data: CreateTicketInput): Promise<CreateTicketResult> => {
+  const [primeiro = [], ...restantes] = dividirEmLotes(data.anexos ?? []);
+  const campos: Record<string, string> = {
+    local: data.local,
+    descricao: data.descricao,
+    sectorId: String(data.sectorId),
+    problemTypeId: String(data.problemTypeId),
+  };
+  if (data.urgencia) campos.urgencia = data.urgencia;
 
-  const response = await apiClient.post<{
-    id: number;
-    numero: string;
-    status: string;
-    criadoEm: string;
-    message: string;
-  }>('/api/tickets', formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data;
+  const response = await apiClient.post<Omit<CreateTicketResult, 'anexosNaoEnviados'>>(
+    '/api/tickets',
+    formDataDeArquivos(primeiro, campos),
+    { headers: { 'Content-Type': 'multipart/form-data' } },
+  );
+
+  const anexosNaoEnviados: File[] = [];
+  for (const lote of restantes) {
+    try {
+      await apiClient.post(`/api/tickets/${response.data.id}/anexos`, formDataDeArquivos(lote, { origem: 'ABERTURA' }), {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+    } catch {
+      anexosNaoEnviados.push(...lote);
+    }
+  }
+  return { ...response.data, anexosNaoEnviados };
 };
 
 export interface TicketListParams {
@@ -274,30 +312,25 @@ export const getNiveisUrgencia = async () => {
 };
 
 /**
- * Substitui o anexo de um chamado (PATCH /api/tickets/:id/anexo).
- * Apenas o solicitante pode realizar esta ação.
+ * Acrescenta anexos a um chamado (POST /api/tickets/:id/anexos), em lotes.
+ * Para no primeiro lote que falhar e propaga o erro: os lotes anteriores ficam gravados
+ * (na comprovação, a resolução só é pedida se todos subirem — design D5/D9).
  */
-export const replaceAttachment = async (ticketId: number, file: File) => {
-  const formData = new FormData();
-  formData.append('anexo', file);
-  const response = await apiClient.patch<{
-    id: number;
-    anexoUrl: string;
-    anexoNome: string;
-    anexoTipo: string;
-    anexoTamanho: number;
-    message: string;
-  }>(`/api/tickets/${ticketId}/anexo`, formData, {
-    headers: { 'Content-Type': 'multipart/form-data' },
-  });
-  return response.data;
+export const adicionarAnexos = async (ticketId: number, origem: AnexoOrigem, arquivos: File[]) => {
+  const anexos: Anexo[] = [];
+  for (const lote of dividirEmLotes(arquivos)) {
+    const response = await apiClient.post<{ anexos: Anexo[]; message: string }>(
+      `/api/tickets/${ticketId}/anexos`,
+      formDataDeArquivos(lote, { origem }),
+      { headers: { 'Content-Type': 'multipart/form-data' } },
+    );
+    anexos.push(...response.data.anexos);
+  }
+  return anexos;
 };
 
-/**
- * Remove o anexo de um chamado (DELETE /api/tickets/:id/anexo).
- * Apenas o solicitante pode realizar esta ação.
- */
-export const removeAttachment = async (ticketId: number) => {
-  const response = await apiClient.delete<{ message: string }>(`/api/tickets/${ticketId}/anexo`);
+/** Remove um anexo enviado pelo próprio usuário (DELETE /api/tickets/:id/anexos/:anexoId). */
+export const removerAnexo = async (ticketId: number, anexoId: number) => {
+  const response = await apiClient.delete<{ message: string }>(`/api/tickets/${ticketId}/anexos/${anexoId}`);
   return response.data;
 };

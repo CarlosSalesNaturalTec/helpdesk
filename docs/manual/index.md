@@ -18,7 +18,7 @@ Por segurança, após 5 senhas incorretas em 15 minutos o acesso fica bloqueado 
 | **Tipo de Ocorrência** | A categoria do chamado (por exemplo, "Tecnologia"). Internamente chamado de "Setor" no sistema, mas sempre exibido como "Tipo de Ocorrência" na interface. |
 | **Tipo de Problema** | Uma subcategoria dentro de um Tipo de Ocorrência (ex.: "Impressora não funciona"), usada para direcionar o chamado e associada a um SLA em minutos. |
 | **SLA** | Tempo alvo (em minutos), configurado por Tipo de Problema, que serve como referência de prazo — hoje é informação de configuração/relatório, não há bloqueio automático quando o prazo é ultrapassado. |
-| **Chamado** | O registro de uma solicitação de suporte, com título, descrição, urgência, um Tipo de Ocorrência e Tipo de Problema, e opcionalmente um anexo. |
+| **Chamado** | O registro de uma solicitação de suporte, com título, descrição, urgência, um Tipo de Ocorrência e Tipo de Problema, e opcionalmente anexos (evidências da abertura e comprovação do serviço). |
 
 ## Perfis do sistema
 
