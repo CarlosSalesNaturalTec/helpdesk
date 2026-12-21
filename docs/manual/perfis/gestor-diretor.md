@@ -6,6 +6,20 @@ Gestor e Diretor têm visão gerencial de uma Unidade, gerenciam os usuários lo
 
 O **Dashboard** e a lista de **Chamados** do Diretor mostram todos os chamados da sua Unidade, de qualquer Tipo de Ocorrência. Para o Gestor, esses mesmos painéis mostram apenas os chamados da Unidade que pertencem ao seu Tipo de Ocorrência — um Gestor de "Manutenção" não vê chamados de "Tecnologia", mesmo dentro da própria Unidade.
 
+## Abrir chamados e "Meus Chamados"
+
+Você também pode abrir chamados, para qualquer Tipo de Ocorrência — por exemplo, uma Gestora de Tecnologia que precisa da Manutenção. Use **Abrir Chamado** no menu. O formulário é o mesmo do Solicitante, com um campo a mais: **Urgência (opcional)**. Deixe em **A classificar** para que a equipe que vai atender decida, ou já informe o nível se você conhece a gravidade.
+
+Os chamados que você abriu ficam em **Meus Chamados**, separados da fila de **Chamados**, que continua mostrando só o que você atende. Neles você é o autor, com os mesmos direitos de um Solicitante: acompanha o histórico, troca mensagens, corrige o local, **finaliza e avalia** quando o chamado é resolvido, e o reabre se o problema voltar.
+
+Abrir um chamado para outra área não dá acesso à fila dessa área. Você vê os chamados que abriu, mas não assume, não muda status nem classifica a urgência de chamados fora do seu escopo. Esses chamados também não entram no seu Dashboard nem nos seus relatórios.
+
+## Classificar a urgência
+
+Chamados abertos por Solicitantes chegam **A classificar**. Na tela do chamado, use o seletor **Classificar urgência…** para definir o nível, ou **Alterar urgência…** para corrigir o que o Técnico definiu. O Gestor classifica chamados da sua área; o Diretor, de qualquer área da Unidade. O chamado não precisa estar atribuído, mas não pode estar **Fechado**. A mudança fica no histórico com autor, data e os valores anterior e novo.
+
+Na listagem, o filtro **Urgência → A classificar** mostra o que ainda espera triagem.
+
 ## Reatribuição
 
 Em um chamado que ainda não está fechado, reatribua o Técnico (ou Gestor) responsável — o destino precisa pertencer à mesma Unidade **e** ao mesmo Tipo de Ocorrência do chamado. O Gestor só reatribui chamados da sua própria área; o Diretor reatribui chamados de qualquer área da Unidade. A lista de destinatários é montada a partir do próprio chamado e traz os Técnicos e Gestores ativos da mesma Unidade e do mesmo Tipo de Ocorrência — então um Gestor encontra ali os outros Gestores da sua área, ainda que não possa gerenciá-los na tela de **Usuários**. Isso é útil para redistribuir carga de trabalho ou repassar um chamado para quem tem mais contexto sobre o problema. Técnico e Solicitante são notificados da mudança.
@@ -21,6 +35,8 @@ O título do chamado é recomposto com o novo local e a alteração fica no hist
 ## Fechamento administrativo
 
 Além do fechamento normal (feito pelo Solicitante com avaliação), Gestor, Diretor e Administrador podem executar um **fechamento administrativo**, que encerra o chamado sem passar pela pesquisa de satisfação — útil quando o Solicitante não responde ou o chamado precisa ser encerrado por outro motivo administrativo. O Gestor só pode fechar chamados da sua própria área. O Solicitante é notificado do encerramento.
+
+Num chamado que **você mesmo abriu**, o fechamento administrativo não aparece: como autor, você usa **✓ Finalizar e Avaliar**, como qualquer Solicitante.
 
 ## Gestão de usuários da Unidade
 

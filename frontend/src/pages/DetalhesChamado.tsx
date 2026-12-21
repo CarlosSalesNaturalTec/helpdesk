@@ -14,6 +14,7 @@ import {
   replaceAttachment,
   removeAttachment,
   updateTicketLocal,
+  classificarUrgencia,
   getLocais,
   getRazoesPendencia,
 } from '../api/tickets.js';
@@ -23,7 +24,12 @@ import {
   statusLabel,
   statusBadgeClass,
   MAX_PENDENCIA_MOTIVO_LENGTH,
+  NivelUrgenciaEnum,
+  URGENCIA_LABELS,
+  urgenciaLabel,
+  urgenciaBadgeClass,
 } from '@helpdesk/shared';
+import type { NivelUrgenciaType } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { StarRating } from '../components/StarRating.js';
 import { apiClient } from '../api/client.js';
@@ -181,6 +187,15 @@ export const DetalhesChamado: React.FC = () => {
     onError: (err: any) => setActionError(err.response?.data?.error || 'Erro ao enviar mensagem.'),
   });
 
+  const urgenciaMutation = useMutation({
+    mutationFn: (urgencia: NivelUrgenciaType) => classificarUrgencia(id, urgencia),
+    onSuccess: invalidateQueries,
+    onError: (err: any) => {
+      const detalhe = err.response?.data?.error;
+      setActionError(typeof detalhe === 'string' ? detalhe : 'Erro ao classificar a urgência.');
+    },
+  });
+
   const localMutation = useMutation({
     mutationFn: (novoLocal: string) => updateTicketLocal(id, novoLocal),
     onSuccess: () => {
@@ -277,16 +292,6 @@ export const DetalhesChamado: React.FC = () => {
     );
   }
 
-  const getUrgenciaBadgeClass = (urgencia: string) => {
-    switch (urgencia) {
-      case 'BAIXA': return 'badge-urgencia-baixa';
-      case 'MEDIA': return 'badge-urgencia-media';
-      case 'ALTA': return 'badge-urgencia-alta';
-      case 'CRITICA': return 'badge-urgencia-critica';
-      default: return 'badge-secondary';
-    }
-  };
-
   const formatData = (dataStr: string) => {
     return new Date(dataStr).toLocaleString('pt-BR', {
       day: '2-digit',
@@ -298,27 +303,38 @@ export const DetalhesChamado: React.FC = () => {
   };
 
   // Regras de Visualização das Ações
-  const isSolicitante = user?.role === 'SOLICITANTE';
   const isStaff = ['TECNICO', 'GESTOR', 'DIRETOR'].includes(user?.role || '');
   const isAdmin = user?.role === 'ADMIN';
+  const isGestorOuDiretor = ['GESTOR', 'DIRETOR'].includes(user?.role || '');
   const belongsToSameUnit = ticket.unidadeId === user?.unidadeId;
+  // Espelha inRoleScope() do servidor: quem abriu o chamado o vê mesmo fora do seu escopo
+  // (MEL-06), mas as ações de atendimento continuam valendo só dentro dele.
+  const isAuthor = ticket.solicitanteId === user?.id;
+  const inScope = isAdmin || (isStaff && belongsToSameUnit && (user?.role === 'DIRETOR' || ticket.sectorId === user?.sectorId));
 
-  const canAssign = isStaff && belongsToSameUnit && (ticket.status === 'ABERTO' || ticket.status === 'REABERTO');
-  const canReassign = (isAdmin || (['GESTOR', 'DIRETOR'].includes(user?.role || '') && belongsToSameUnit)) && ticket.status !== 'FECHADO';
-  const canChangeStatus = isStaff && belongsToSameUnit && ticket.tecnicoId === user?.id && ticket.status !== 'FECHADO';
-  const canClose = isSolicitante && ticket.solicitanteId === user?.id && ticket.status === 'RESOLVIDO';
-  const canAdminClose = (isAdmin || (['GESTOR', 'DIRETOR'].includes(user?.role || '') && belongsToSameUnit)) && ticket.status === 'RESOLVIDO';
-  const canReopen = ticket.status === 'FECHADO' && (isSolicitante || (isStaff && belongsToSameUnit) || isAdmin);
+  const canAssign = isStaff && inScope && (ticket.status === 'ABERTO' || ticket.status === 'REABERTO');
+  const canReassign = (isAdmin || (isGestorOuDiretor && inScope)) && ticket.status !== 'FECHADO';
+  const canChangeStatus = isStaff && inScope && ticket.tecnicoId === user?.id && ticket.status !== 'FECHADO';
+  // Quem abriu fecha avaliando, qualquer que seja o papel; para ele, não há "fechar sem avaliação".
+  const canClose = isAuthor && ticket.status === 'RESOLVIDO';
+  const canAdminClose = !isAuthor && (isAdmin || (isGestorOuDiretor && inScope)) && ticket.status === 'RESOLVIDO';
+  const canReopen = ticket.status === 'FECHADO' && (isAuthor || (isStaff && inScope) || isAdmin);
 
-  // Correção do local: o Técnico só corrige o chamado que atende; o Solicitante, o
-  // próprio. Gestor e Diretor corrigem dentro da Unidade — o escopo por Tipo de
-  // Ocorrência é conferido no servidor, como nas demais ações desta tela.
+  // Correção do local: quem abriu sempre corrige; o Técnico só o chamado que atende;
+  // Gestor, Diretor e Admin dentro do escopo. O servidor confere de novo.
   const canEditLocal =
     ticket.status !== 'FECHADO' &&
-    (isAdmin ||
-      (isSolicitante && ticket.solicitanteId === user?.id) ||
-      (user?.role === 'TECNICO' && belongsToSameUnit && ticket.tecnicoId === user?.id) ||
-      (['GESTOR', 'DIRETOR'].includes(user?.role || '') && belongsToSameUnit));
+    (isAuthor ||
+      isAdmin ||
+      (user?.role === 'TECNICO' && inScope && ticket.tecnicoId === user?.id) ||
+      (isGestorOuDiretor && inScope));
+
+  // Classificação da urgência (MEL-01): o técnico responsável e, no escopo, Gestor,
+  // Diretor e Admin. Ser autor não dá esse direito.
+  const canClassify =
+    ticket.status !== 'FECHADO' &&
+    inScope &&
+    (user?.role === 'TECNICO' ? ticket.tecnicoId === user?.id : isGestorOuDiretor || isAdmin);
 
   const renderHistoryContent = (item: any) => {
     const content = item.content as any;
@@ -326,7 +342,7 @@ export const DetalhesChamado: React.FC = () => {
       case 'ABERTURA':
         return (
           <div>
-            Abertura do chamado registrada com urgência <strong>{content.urgencia}</strong> e tipo <strong>{ticket.problemType?.nome}</strong> no tipo de ocorrência <strong>{ticket.sector?.nome}</strong>.
+            Abertura do chamado registrada com urgência <strong>{urgenciaLabel(content.urgencia)}</strong> e tipo <strong>{ticket.problemType?.nome}</strong> no tipo de ocorrência <strong>{ticket.sector?.nome}</strong>.
             <div style={{ marginTop: '8px', padding: '12px', background: 'var(--bg-surface-subtle)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--primary)' }}>
               {content.descricao}
             </div>
@@ -390,7 +406,14 @@ export const DetalhesChamado: React.FC = () => {
       case 'EDICAO':
         return (
           <div>
-            {content.campo === 'local' ? (
+            {content.campo === 'urgencia' ? (
+              <>
+                Urgência classificada por <strong>{content.editadoPor}</strong>.
+                <div style={{ marginTop: '8px', padding: '8px 12px', background: 'var(--hue-amber-bg)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--warning)' }}>
+                  De <strong>{urgenciaLabel(content.de)}</strong> para <strong>{urgenciaLabel(content.para)}</strong>
+                </div>
+              </>
+            ) : content.campo === 'local' ? (
               <>
                 Local do chamado corrigido por <strong>{content.editadoPor}</strong>.
                 <div style={{ marginTop: '8px', padding: '8px 12px', background: 'var(--hue-blue-bg)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--primary)' }}>
@@ -406,7 +429,9 @@ export const DetalhesChamado: React.FC = () => {
           </div>
         );
       case 'MENSAGEM':
-        const isAuthorSolicitante = item.author.role === 'SOLICITANTE';
+        // O lado do balão é o de quem abriu o chamado, não o do papel: um Técnico que abriu
+        // um chamado fala como solicitante nele (MEL-06).
+        const isAuthorSolicitante = item.author.id === ticket.solicitanteId;
         return (
           <div style={{
             padding: '12px 16px',
@@ -428,7 +453,8 @@ export const DetalhesChamado: React.FC = () => {
     }
   };
 
-  const getMarkerIcon = (type: string) => {
+  const getMarkerIcon = (type: string, content?: any) => {
+    if (type === 'EDICAO' && content?.campo === 'urgencia') return '⚡';
     switch (type) {
       case 'ABERTURA': return '📥';
       case 'ATRIBUICAO':
@@ -475,9 +501,28 @@ export const DetalhesChamado: React.FC = () => {
                   <span className={`status-badge ${STATUS_BADGE_CLASSES[ticket.status]}`}>
                     {STATUS_LABELS[ticket.status]}
                   </span>
-                  <span className={`urgencia-badge ${getUrgenciaBadgeClass(ticket.urgencia)}`}>
-                    Urgência {ticket.urgencia}
+                  <span className={`urgencia-badge ${urgenciaBadgeClass(ticket.urgencia)}`}>
+                    Urgência: {urgenciaLabel(ticket.urgencia)}
                   </span>
+                  {canClassify && (
+                    <select
+                      className="input-field"
+                      aria-label="Classificar urgência"
+                      style={{ width: 'auto', padding: '4px 8px', fontSize: '13px' }}
+                      value=""
+                      disabled={urgenciaMutation.isPending}
+                      onChange={(e) => {
+                        if (e.target.value) urgenciaMutation.mutate(e.target.value as NivelUrgenciaType);
+                      }}
+                    >
+                      <option value="">{ticket.urgencia ? 'Alterar urgência…' : 'Classificar urgência…'}</option>
+                      {NivelUrgenciaEnum.options
+                        .filter((u) => u !== ticket.urgencia)
+                        .map((u) => (
+                          <option key={u} value={u}>{URGENCIA_LABELS[u]}</option>
+                        ))}
+                    </select>
+                  )}
                   <span style={{ fontSize: '13px', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center' }}>
                     Tipo de Ocorrência: {ticket.sector?.nome} | Tipo: {ticket.problemType?.nome}
                   </span>
@@ -677,7 +722,7 @@ export const DetalhesChamado: React.FC = () => {
                 )}
 
                 {/* Botões de Gerenciamento (apenas para o solicitante dono do chamado) */}
-                {isSolicitante && ticket.solicitanteId === user?.id && (
+                {isAuthor && (
                   <div style={{ display: 'flex', gap: '12px', marginTop: '16px', flexWrap: 'wrap' }}>
                     <button
                       className="btn btn-secondary"
@@ -710,7 +755,7 @@ export const DetalhesChamado: React.FC = () => {
             )}
 
             {/* Seção de Anexo — Quando não há anexo e o solicitante pode adicionar */}
-            {!ticket.anexoUrl && isSolicitante && ticket.solicitanteId === user?.id && (
+            {!ticket.anexoUrl && isAuthor && (
               <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid var(--border)' }}>
                 <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 500 }}>Anexo</span>
                 <p style={{ color: 'var(--text-muted)', fontSize: '13px', margin: 0 }}>
@@ -733,7 +778,7 @@ export const DetalhesChamado: React.FC = () => {
                 {history.map((item) => (
                   <div key={item.id} className="timeline-item">
                     <span className="timeline-marker">
-                      {getMarkerIcon(item.type)}
+                      {getMarkerIcon(item.type, item.content)}
                     </span>
                     <div className="timeline-content">
                       <div className="timeline-title" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '8px' }}>

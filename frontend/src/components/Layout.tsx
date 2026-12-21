@@ -9,6 +9,7 @@ export const Layout: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const emMeusChamados = location.pathname === '/chamados' && new URLSearchParams(location.search).get('meus') === '1';
   const [menuOpen, setMenuOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
 
@@ -99,9 +100,22 @@ export const Layout: React.FC = () => {
                 </Link>
                 <Link
                   to="/chamados"
-                  className={`nav-link ${location.pathname.startsWith('/chamados') ? 'active' : ''}`}
+                  className={`nav-link ${location.pathname.startsWith('/chamados') && !emMeusChamados ? 'active' : ''}`}
                 >
                   Chamados
+                </Link>
+                {/* MEL-06: os chamados que a pessoa abriu, fora da sua fila de atendimento */}
+                <Link
+                  to="/chamados?meus=1"
+                  className={`nav-link ${emMeusChamados ? 'active' : ''}`}
+                >
+                  Meus Chamados
+                </Link>
+                <Link
+                  to="/abrir-chamado"
+                  className={`nav-link ${location.pathname === '/abrir-chamado' ? 'active' : ''}`}
+                >
+                  Abrir Chamado
                 </Link>
               </>
             )}

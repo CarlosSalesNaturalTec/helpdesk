@@ -8,6 +8,20 @@ Em **Chamados**, a lista mostra os chamados dentro do seu escopo, com filtros po
 
 O **Local** informado pelo Solicitante aparece em coluna própria na listagem, nos cards e na tela do chamado — não é preciso ler a descrição inteira para saber aonde ir. Chamados abertos antes da existência desse campo exibem um traço.
 
+## Abrir chamados e "Meus Chamados"
+
+Você também pode abrir chamados, para qualquer Tipo de Ocorrência — por exemplo, um técnico de Tecnologia que precisa da Manutenção. Use **Abrir Chamado** no menu. O formulário é o mesmo do Solicitante, com um campo a mais: **Urgência (opcional)**. Deixe em **A classificar** para que a equipe que vai atender decida, ou já informe o nível se você conhece a gravidade.
+
+Os chamados que você abriu ficam em **Meus Chamados**, separados da fila de **Chamados**, que continua mostrando só o que você atende. Neles você é o autor, com os mesmos direitos de um Solicitante: acompanha o histórico, troca mensagens, corrige o local, **finaliza e avalia** quando o chamado é resolvido, e o reabre se o problema voltar.
+
+Abrir um chamado para outra área não dá acesso à fila dessa área. Você vê os chamados que abriu, mas não assume, não muda status nem classifica a urgência de chamados fora do seu escopo. Esses chamados também não entram no seu Dashboard nem nos seus relatórios.
+
+## Classificar a urgência
+
+Chamados abertos por Solicitantes chegam com a urgência **A classificar**, destacada na fila com um selo tracejado. Use o filtro **Urgência → A classificar** para ver os que ainda esperam triagem.
+
+Depois de assumir o chamado, defina a urgência na tela do chamado, no seletor **Classificar urgência…** ao lado do selo de urgência. Você pode corrigi-la depois (**Alterar urgência…**) enquanto o chamado não estiver **Fechado**. Cada classificação entra no histórico, com quem classificou e o valor anterior e o novo. Só o Técnico atribuído classifica; a gestão da área também pode classificar ou corrigir.
+
 ## Assumir um chamado
 
 Um chamado nos status **Aberto** ou **Reaberto** pode ser assumido por qualquer Técnico da mesma Unidade — o primeiro a assumir se torna o responsável, e o chamado passa a **Em Andamento**. Chamados fechados não podem ser assumidos; é preciso reabri-los primeiro.
@@ -32,7 +46,7 @@ Essa decisão é sua de propósito: o tempo em Pendente é descontado do Tempo M
 
 ## Resolver um chamado
 
-Para marcar como **Resolvido**, descreva a solução aplicada (mínimo de 10 caracteres). O Solicitante é notificado e pode fechar o chamado com uma avaliação ou reabri-lo se o problema persistir.
+Para marcar como **Resolvido**, descreva a solução aplicada (mínimo de 10 caracteres). Quem abriu o chamado é notificado e pode finalizá-lo com uma avaliação ou reabri-lo se o problema persistir.
 
 ## Corrigir o local do chamado
 

@@ -31,10 +31,14 @@ A volta de **Pendente** para **Em Andamento** depende de uma ação explícita d
 - **Em Andamento → Pendente** — exige a **Razão da Pendência** (de 2 a 100 caracteres), escolhida entre as razões já registradas no Tipo de Ocorrência ou digitada livremente; notifica o Solicitante. A razão fica registrada no chamado, visível enquanto ele estiver Pendente, e no histórico.
 - **Pendente → Em Andamento** — somente por ação explícita do Técnico responsável (**▶ Retomar Atendimento**). A razão deixa de ser exibida no chamado; o registro histórico dela permanece.
 - **Em Andamento → Resolvido** — exige uma descrição da solução com pelo menos 10 caracteres; notifica o Solicitante.
-- **Resolvido → Fechado** — pelo Solicitante, informando uma nota de satisfação de 1 a 5; ou administrativamente por Gestor, Diretor ou Administrador, sem exigir avaliação.
-- **Fechado → Reaberto** — pelo Solicitante, informando um motivo com pelo menos 10 caracteres; notifica o(s) Técnico(s) responsável(is) ou, se não houver, todos os Técnicos da Unidade.
+- **Resolvido → Fechado** — por quem abriu o chamado (o Solicitante ou o membro da equipe que o abriu), informando uma nota de satisfação de 1 a 5; ou administrativamente por Gestor, Diretor ou Administrador, sem exigir avaliação, desde que não sejam o autor do chamado.
+- **Fechado → Reaberto** — por quem abriu o chamado ou pela equipe do escopo, informando um motivo com pelo menos 10 caracteres; notifica o(s) Técnico(s) responsável(is) ou, se não houver, todos os Técnicos da Unidade.
 
 Toda transição fica registrada no histórico do chamado, visível na tela de detalhes, junto com as mensagens trocadas entre Solicitante e Técnico.
+
+## Urgência
+
+O chamado aberto por um Solicitante nasce com a urgência **A classificar**. Quem abre pelos perfis da equipe pode informá-la já na abertura ou deixar A classificar. A urgência é definida e corrigida pelo Técnico atribuído, pelo Gestor ou Diretor da área e pelo Administrador, em qualquer status exceto **Fechado**. A classificação não muda o status do chamado e não segue as transições acima. Ela fica registrada no histórico como uma edição, com autor e os valores anterior e novo.
 
 ## Mensagens
 

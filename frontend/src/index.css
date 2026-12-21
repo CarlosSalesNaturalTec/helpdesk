@@ -507,6 +507,8 @@ h1, h2, h3, h4, h5, h6 {
 .badge-urgencia-media { background: var(--hue-blue-bg); color: var(--hue-blue-text); border: 1px solid var(--hue-blue-border); }
 .badge-urgencia-alta { background: var(--hue-amber-bg); color: var(--hue-amber-text); border: 1px solid var(--hue-amber-border); }
 .badge-urgencia-critica { background: var(--hue-red-bg); color: var(--hue-red-text); border: 1px solid var(--hue-red-border); animation: pulse-border 2s infinite; }
+/* "A classificar" (MEL-01): ainda sem nível; neutro e tracejado, para destacar-se dos níveis na triagem. */
+.badge-urgencia-a-classificar { background: var(--bg-surface-subtle); color: var(--text-muted); border: 1px dashed var(--text-muted); font-style: italic; }
 
 @keyframes pulse-border {
   0% { box-shadow: 0 0 0 0 var(--hue-red-pulse); }

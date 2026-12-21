@@ -110,3 +110,39 @@ export function manageableUsersWhere(user: JwtPayload): Record<string, unknown> 
   // DIRETOR
   return { unidadeId: user.unidadeId, role: { in: roles } };
 }
+
+/** O mínimo de um chamado de que dependem as decisões de acesso. */
+export interface TicketAccessTarget {
+  solicitanteId: number;
+  unidadeId: number;
+  sectorId: number;
+}
+
+/**
+ * O chamado está no escopo de atendimento do papel (fila de Técnico, Gestor, Diretor ou
+ * Admin). O Solicitante não tem escopo de atendimento: só enxerga o que abriu.
+ */
+export function inRoleScope(user: JwtPayload, ticket: TicketAccessTarget): boolean {
+  if (user.role === 'SOLICITANTE') return false;
+  return unitFilter(user, ticket.unidadeId) && sectorFilter(user, ticket.sectorId);
+}
+
+/**
+ * Quem pode ver o chamado: o seu autor, qualquer que seja o papel, ou quem o tem no escopo de
+ * atendimento. A autoria dá só os direitos de quem abriu; as ações de atendimento continuam
+ * exigindo inRoleScope(). A exceção vale para um chamado de cada vez — nunca amplia uma
+ * listagem, o dashboard ou os relatórios, que seguem scopeWhere().
+ */
+export function canViewTicket(user: JwtPayload, ticket: TicketAccessTarget): boolean {
+  return ticket.solicitanteId === user.id || inRoleScope(user, ticket);
+}
+
+/**
+ * Recusa padronizada de uma ação de atendimento: 404 a quem não vê o chamado (não revela
+ * que ele existe), 403 a quem o vê só como autor. `null` quando a ação é permitida.
+ */
+export function serviceAccessError(user: JwtPayload, ticket: TicketAccessTarget): 404 | 403 | null {
+  if (!canViewTicket(user, ticket)) return 404;
+  if (!inRoleScope(user, ticket)) return 403;
+  return null;
+}

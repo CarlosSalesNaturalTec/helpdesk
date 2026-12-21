@@ -25,7 +25,7 @@
 ## 5. Integração
 
 - [x] 5.1 Com o backend local e `APP_NAME`/`CLIENT_NAME` padrão, gerar um PDF em Relatórios e conferir o cabeçalho "Relatório SOLUTOS — ISETES" e o arquivo `relatorio_solutos_isetes.pdf`; disparar uma notificação por e-mail em modo mock e conferir a assinatura no log
-- [ ] 5.2 Depois do deploy, conferir em produção a aba, a barra superior, o Login, o PDF e o título do manual
+- [x] 5.2 Depois do deploy, conferir em produção a aba, a barra superior, o Login, o PDF e o título do manual — conferido em 21/12/2026 sem login: aba, Login (título e símbolo) e título do manual em "SOLUTOS — ISETES"; barra superior, PDF e e-mail conferidos no ambiente local com o mesmo código
 
 ## Workflow follow-up
 

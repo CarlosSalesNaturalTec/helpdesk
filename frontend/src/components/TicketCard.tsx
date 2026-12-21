@@ -1,22 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { STATUS_LABELS, STATUS_BADGE_CLASSES } from '@helpdesk/shared';
+import { STATUS_LABELS, STATUS_BADGE_CLASSES, urgenciaLabel, urgenciaBadgeClass } from '@helpdesk/shared';
 import type { Ticket } from '../api/tickets.js';
 
 interface TicketCardProps {
   ticket: Ticket;
   isSolicitante: boolean;
 }
-
-const getUrgenciaBadgeClass = (urgencia: string) => {
-  switch (urgencia) {
-    case 'BAIXA': return 'badge-urgencia-baixa';
-    case 'MEDIA': return 'badge-urgencia-media';
-    case 'ALTA': return 'badge-urgencia-alta';
-    case 'CRITICA': return 'badge-urgencia-critica';
-    default: return 'badge-secondary';
-  }
-};
 
 const getDiasEmAberto = (criadoEm: string, status: string) => {
   if (status === 'FECHADO') return 'Finalizado';
@@ -62,8 +52,8 @@ export const TicketCard: React.FC<TicketCardProps> = ({ ticket, isSolicitante })
 
       <div className="ticket-card-meta">
         <span>{ticket.sector?.nome || '-'} / {ticket.problemType?.nome || ticket.tipoProblema?.replace('_', ' ') || '-'}</span>
-        <span className={`urgencia-badge ${getUrgenciaBadgeClass(ticket.urgencia)}`}>
-          {ticket.urgencia}
+        <span className={`urgencia-badge ${urgenciaBadgeClass(ticket.urgencia)}`}>
+          {urgenciaLabel(ticket.urgencia)}
         </span>
       </div>
 
