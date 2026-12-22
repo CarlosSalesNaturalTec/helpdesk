@@ -105,7 +105,7 @@ O sistema SHALL permitir corrigir a localidade de um chamado já aberto através
 
 Podem corrigir: o Solicitante dono do chamado, o Técnico atribuído a ele, o Gestor e o Diretor dentro do seu escopo de Unidade e Tipo de Ocorrência, e o Administrador. Quando o chamado estiver fora do escopo de visão do solicitante da operação, o sistema SHALL responder **HTTP 404**, sem revelar a existência do chamado. Quando o chamado estiver dentro do escopo de visão mas o usuário não tiver direito de corrigi-lo, o sistema SHALL responder **HTTP 403** — devolver 404 seria incoerente com um chamado que o usuário já consulta nas demais rotas.
 
-A localidade informada SHALL passar pela mesma normalização aplicada na abertura, tomando como referência a Unidade **do chamado**, e não a do usuário que corrige.
+A nova localidade SHALL ser escolhida do cadastro de Locais ou descrita como "Outro", com a mesma resolução e normalização aplicadas na abertura, tomando como referência a Unidade **do chamado**, e não a do usuário que corrige.
 
 #### Scenario: Solicitante corrige o próprio chamado
 - **WHEN** o Solicitante dono de um chamado Aberto informa uma nova localidade e confirma
@@ -124,8 +124,8 @@ A localidade informada SHALL passar pela mesma normalização aplicada na abertu
 - **THEN** o sistema retorna HTTP 404 e nada é alterado
 
 #### Scenario: Gestor padroniza a grafia
-- **WHEN** um Gestor corrige a localidade de um chamado do seu escopo para a grafia padronizada
-- **THEN** a localidade é atualizada e a lista de sugestões da Unidade reflete a correção
+- **WHEN** um Gestor corrige um chamado do seu escopo, aberto como "Outro", escolhendo o local cadastrado correspondente
+- **THEN** o chamado passa a apontar para o local do cadastro, com a grafia dele
 
 #### Scenario: Chamado fechado não aceita correção
 - **WHEN** qualquer usuário tenta corrigir a localidade de um chamado Fechado
@@ -136,8 +136,8 @@ A localidade informada SHALL passar pela mesma normalização aplicada na abertu
 - **THEN** a localidade é atualizada
 
 #### Scenario: Normalização usa a Unidade do chamado
-- **WHEN** o Administrador corrige um chamado de outra Unidade informando uma grafia que difere apenas em maiúsculas de uma localidade já registrada **naquela** Unidade
-- **THEN** o sistema grava a grafia já registrada na Unidade do chamado
+- **WHEN** o Administrador corrige um chamado de outra Unidade
+- **THEN** a lista oferecida e a resolução do texto usam os locais **daquela** Unidade, e um local de outra Unidade é recusado
 
 ### Requirement: Título recomposto ao corrigir a localidade
 Ao corrigir a localidade de um chamado, o sistema SHALL recompor e persistir o título derivado a partir do Tipo de Problema e da nova localidade, de modo que o título nunca aponte uma localidade que o chamado não possui mais. A recomposição SHALL respeitar o mesmo limite de tamanho e a mesma regra de truncagem aplicados na criação.
@@ -155,7 +155,7 @@ Ao corrigir a localidade de um chamado, o sistema SHALL recompor e persistir o t
 - **THEN** o título passa a ser o composto a partir do Tipo de Problema e da localidade
 
 ### Requirement: Ação de correção do local na tela de detalhes
-A tela de detalhes do chamado SHALL apresentar uma ação de edição junto à localidade, visível apenas para os usuários autorizados a corrigi-la e apenas enquanto o chamado não estiver Fechado. O campo de edição SHALL oferecer as mesmas sugestões de localidade da abertura, referentes à Unidade do chamado, e SHALL permitir informar uma localidade nova. Recusas do servidor SHALL ser apresentadas junto ao campo.
+A tela de detalhes do chamado SHALL apresentar uma ação de edição junto à localidade, visível apenas para os usuários autorizados a corrigi-la e apenas enquanto o chamado não estiver Fechado. O campo de edição SHALL oferecer a mesma lista pesquisável da abertura, com os locais ativos da Unidade do chamado e a opção "Outro". Chamados cujo local não está vinculado ao cadastro SHALL exibir a indicação "não cadastrado". Recusas do servidor SHALL ser apresentadas junto ao campo.
 
 #### Scenario: Ação visível para quem pode corrigir
 - **WHEN** o Solicitante dono, o Técnico atribuído ou um Gestor do escopo abre os detalhes de um chamado não fechado
@@ -172,6 +172,10 @@ A tela de detalhes do chamado SHALL apresentar uma ação de edição junto à l
 #### Scenario: Recusa do servidor é apresentada no campo
 - **WHEN** a correção é recusada pelo servidor
 - **THEN** a mensagem é apresentada junto ao campo e a localidade exibida permanece a anterior
+
+#### Scenario: Local "Outro" é sinalizado
+- **WHEN** a gestão abre os detalhes de um chamado aberto como "Outro"
+- **THEN** o local aparece com a indicação "não cadastrado"
 
 ### Requirement: Urgência "A classificar" destacada
 O sistema SHALL exibir a urgência de um chamado ainda não classificado como "A classificar", com um selo visualmente distinto dos níveis de urgência, na listagem, nos cards, nos detalhes do chamado e na linha do tempo. Os níveis definidos SHALL ser exibidos pelos seus rótulos (Baixa, Média, Alta, Crítica), nunca pelo valor interno.
