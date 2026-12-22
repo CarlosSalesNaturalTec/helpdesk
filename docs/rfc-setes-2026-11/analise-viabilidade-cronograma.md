@@ -442,7 +442,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ✅ Concluída: PR #34, arquivada em 22/12/2026 |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ✅ Concluída: PR #35, arquivada em 22/12/2026. O WhatsApp é ligado quando chegarem as credenciais Z-API |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
-| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | 🔄 Implementada com o esboço 3, aguardando merge; arquivada em 22/12/2026 |
+| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | 🔄 Implementada com o esboço 3: PR #36 aguardando merge, arquivada em 22/12/2026 |
 
 **Notas do cronograma**
 
