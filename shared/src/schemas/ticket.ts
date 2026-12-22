@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localNomeSchema } from './local.js';
 
 export const TicketStatusEnum = z.enum([
   'ABERTO',
@@ -125,16 +126,28 @@ export const HistoryTypeEnum = z.enum([
 
 /**
  * O título não é informado pelo cliente: o servidor o deriva do Tipo de Problema e do
- * local no momento da criação. O `local` chega aqui já aparado — a normalização
- * completa (colapso de espaços e reaproveitamento da grafia existente na Unidade)
- * roda no servidor, em `backend/src/lib/local.ts`.
+ * local no momento da criação. O local chega como `localId` (cadastro) ou `local` (texto
+ * de "Outro"); a resolução contra o cadastro da Unidade roda no servidor, em
+ * `backend/src/lib/local.ts`.
  */
+const localInformadoShape = {
+  /** Local escolhido do cadastro da Unidade. */
+  localId: z.number().int().positive('Local inválido').optional(),
+  /** Descrição de um local fora do cadastro ("Outro"). */
+  local: localNomeSchema.optional(),
+};
+
+/** O local vem do cadastro ou descrito como "Outro": exatamente um dos dois. */
+function exigirUmLocal(data: { localId?: number; local?: string }, ctx: z.RefinementCtx) {
+  if (data.localId === undefined && data.local === undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe o local do problema', path: ['local'] });
+  } else if (data.localId !== undefined && data.local !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Informe um local do cadastro ou descreva outro, não os dois', path: ['local'] });
+  }
+}
+
 export const createTicketSchema = z.object({
-  local: z
-    .string()
-    .trim()
-    .min(2, 'O local deve ter no mínimo 2 caracteres')
-    .max(60, 'O local deve ter no máximo 60 caracteres'),
+  ...localInformadoShape,
   descricao: z
     .string()
     .min(10, 'A descrição deve ter no mínimo 10 caracteres')
@@ -143,7 +156,7 @@ export const createTicketSchema = z.object({
   problemTypeId: z.number().int().positive('Tipo de problema inválido'),
   // Opcional: o Solicitante não informa (o servidor desconsidera); os demais perfis podem.
   urgencia: NivelUrgenciaEnum.optional(),
-});
+}).superRefine(exigirUmLocal);
 
 /** Tetos da Razão da Pendência, compartilhados com o campo da interface. */
 export const MIN_PENDENCIA_MOTIVO_LENGTH = 2;
@@ -266,11 +279,9 @@ export const ticketQuerySchema = z.object({
 
 /**
  * Correção da localidade de um chamado já aberto. As regras do campo são as mesmas
- * da abertura (`createTicketSchema.local`) — o local é o mesmo campo, corrigido depois.
+ * da abertura — o local é o mesmo campo, corrigido depois.
  */
-export const updateTicketLocalSchema = z.object({
-  local: createTicketSchema.shape.local,
-});
+export const updateTicketLocalSchema = z.object(localInformadoShape).superRefine(exigirUmLocal);
 
 /** Classificação da urgência pela equipe. Não aceita nulo: voltar a "A classificar" é non-goal. */
 export const classificarUrgenciaSchema = z.object({

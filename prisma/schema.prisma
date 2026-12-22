@@ -21,6 +21,21 @@ model Unidade {
   criadoEm DateTime @default(now())
   users    User[]
   tickets  Ticket[]
+  locais   Local[]
+}
+
+/// Cadastro de Locais (MEL-08), mantido pela gestão de cada Unidade. O nome é único na Unidade
+/// sem diferença de caixa: o índice único ("unidadeId", lower("nome")) existe só na migração
+/// `*_cadastro_locais_e_cargo`, porque o Prisma não declara índice por expressão.
+model Local {
+  id           Int      @id @default(autoincrement())
+  unidadeId    Int
+  unidade      Unidade  @relation(fields: [unidadeId], references: [id], onDelete: Cascade)
+  nome         String   @db.VarChar(60)
+  ativo        Boolean  @default(true)
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  tickets      Ticket[]
 }
 
 model Sector {
@@ -53,6 +68,8 @@ model User {
   telefone              String?
   email                 String          @unique
   senhaHash             String
+  /// Função profissional (Médico, Enfermeiro…), texto livre com grafia reaproveitada.
+  cargo                 String?         @db.VarChar(60)
   role                  Role
   unidadeId             Int
   unidade               Unidade         @relation(fields: [unidadeId], references: [id])
@@ -105,7 +122,12 @@ model Ticket {
   numero        BigInt          @default(autoincrement())
   titulo        String          @db.VarChar(100)
   descricao     String          @db.VarChar(2000)
+  /// Texto do local no momento da gravação: cópia histórica, usada no título e na listagem.
+  /// Renomear o Local do cadastro não a altera.
   local         String?         @db.VarChar(100)
+  /// Vínculo com o cadastro. Nulo com `local` preenchido = informado como "Outro".
+  localId       Int?
+  localCadastro Local?          @relation(fields: [localId], references: [id], onDelete: SetNull)
   /// Vazio = "A classificar": o Solicitante não escolhe a urgência; a equipe classifica depois.
   urgencia      NivelUrgencia?
   status        TicketStatus    @default(ABERTO)
@@ -140,6 +162,8 @@ model Ticket {
   anexoTamanho  Int?
   criadoEm      DateTime        @default(now())
   atualizadoEm  DateTime        @updatedAt
+
+  @@index([localId])
 }
 
 /// Origem de um anexo: evidências da abertura ou comprovação do serviço na conclusão.

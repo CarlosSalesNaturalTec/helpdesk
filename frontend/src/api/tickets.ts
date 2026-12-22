@@ -6,6 +6,7 @@ import type {
   HistoryTypeType,
   AssignTicketInput,
   SatisfactionInput,
+  UpdateTicketLocalInput,
 } from '@helpdesk/shared';
 import type { URGENCIA_A_CLASSIFICAR, AnexoOrigem } from '@helpdesk/shared';
 import { dividirEmLotes } from '@helpdesk/shared';
@@ -28,6 +29,8 @@ export interface Ticket {
   titulo: string;
   /** Localidade do problema. Nulo nos chamados anteriores ao campo. */
   local?: string | null;
+  /** Vínculo com o cadastro de Locais; nulo quando informado como "Outro". */
+  localId?: number | null;
   descricao: string;
   tipoProblema: string;
   /** Nula enquanto "A classificar". */
@@ -48,7 +51,7 @@ export interface Ticket {
   problemTypeId?: number;
   criadoEm: string;
   atualizadoEm: string;
-  solicitante: { id: number; nome: string; email: string };
+  solicitante: { id: number; nome: string; email: string; /** Só no detalhe. */ cargo?: string | null };
   tecnico: { id: number; nome: string; email: string } | null;
   unidade: { id: number; nome: string };
   sector?: { id: number; nome: string };
@@ -83,7 +86,9 @@ export interface TicketListResponse {
 
 export interface CreateTicketInput {
   /** O título não é enviado: o servidor o deriva do Tipo de Problema e do local. */
-  local: string;
+  /** Um dos dois: local do cadastro ou a descrição de um "Outro". */
+  localId?: number;
+  local?: string;
   descricao: string;
   sectorId: number;
   problemTypeId: number;
@@ -121,7 +126,7 @@ function formDataDeArquivos(arquivos: File[], extras: Record<string, string> = {
 export const createTicket = async (data: CreateTicketInput): Promise<CreateTicketResult> => {
   const [primeiro = [], ...restantes] = dividirEmLotes(data.anexos ?? []);
   const campos: Record<string, string> = {
-    local: data.local,
+    ...(data.localId ? { localId: String(data.localId) } : { local: data.local ?? '' }),
     descricao: data.descricao,
     sectorId: String(data.sectorId),
     problemTypeId: String(data.problemTypeId),
@@ -255,22 +260,6 @@ export const getTiposProblema = async () => {
 };
 
 /**
- * Localidades já usadas em chamados do escopo do usuário, para as sugestões do
- * campo "Onde está o problema?". Escopo resolvido no servidor.
- *
- * `unidadeId` serve à correção do local na tela de detalhes, onde as sugestões
- * que importam são as da Unidade **do chamado**: para um Admin corrigindo um
- * chamado de outra Unidade, não são as dele. O servidor só honra o parâmetro
- * para o Admin; para os demais papéis a Unidade do chamado já é a sua.
- */
-export const getLocais = async (unidadeId?: number) => {
-  const response = await apiClient.get<string[]>('/api/tickets/locais', {
-    params: unidadeId ? { unidadeId } : undefined,
-  });
-  return response.data;
-};
-
-/**
  * Razões de pendência já registradas, para as sugestões do campo "Razão da Pendência".
  * O escopo é por Tipo de Ocorrência e vem do papel do usuário; só o Admin pode estreitar
  * com `sectorId`.
@@ -283,17 +272,17 @@ export const getRazoesPendencia = async (sectorId?: number) => {
 };
 
 /**
- * Corrige a localidade de um chamado já aberto. O servidor normaliza o valor
- * pela Unidade do chamado e recompõe o título derivado.
+ * Corrige a localidade de um chamado já aberto. O servidor resolve o valor no cadastro da
+ * Unidade do chamado e recompõe o título derivado.
  */
-export const updateTicketLocal = async (id: number, local: string) => {
+export const updateTicketLocal = async (id: number, local: UpdateTicketLocalInput) => {
   const response = await apiClient.patch<{
     id: number;
     numero: string;
     local: string | null;
     titulo: string;
     message: string;
-  }>(`/api/tickets/${id}/local`, { local });
+  }>(`/api/tickets/${id}/local`, local);
   return response.data;
 };
 

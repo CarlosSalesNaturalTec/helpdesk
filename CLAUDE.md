@@ -131,24 +131,32 @@ Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM
 
 ### Ticket Local & Derived Title
 
-The Solicitante does not write a ticket title. `POST /api/tickets` takes a free-text `local`
-("Onde está o problema?", 2–60 chars) and the server derives `titulo` as
-`Tipo de Problema — Local`, capped at the column's 100 chars. `backend/src/lib/local.ts` is the
-single source of that rule — `normalizeLocal()` trims and collapses whitespace, `resolveLocal()`
-reuses the spelling already recorded in the Unidade when the value matches case-insensitively
-(so "Recepção"/"recepção" stay one suggestion), and `buildTicketTitulo()` composes the title,
-preserving the problem type whole and truncating the local when it overflows. Both creation
-paths (with and without attachment) call it — never duplicate the formula.
+The Solicitante does not write a ticket title. `POST /api/tickets` takes the local ("Onde está
+o problema?") as exactly one of `localId` (a `Local` from the registry) or `local` (free text,
+2–60 chars, the "Outro" option), and the server derives `titulo` as `Tipo de Problema — Local`,
+capped at the column's 100 chars. `backend/src/lib/local.ts` is the single source:
+`resolverLocalDoChamado()` returns `{ localId, texto }` — a `localId` must be an **active** local
+of the ticket's Unidade (else 400), and a free text that matches an active local
+case-insensitively is linked to it with the registry's spelling; otherwise `localId` stays null
+("não cadastrado" in the UI). `buildTicketTitulo()` composes the title, preserving the problem
+type whole and truncating the local when it overflows. Never duplicate either rule.
 
-`GET /api/tickets/locais` returns the distinct locals of the caller's scope (own Unidade;
-Admin sees all and may narrow with `unidadeId`) and feeds the `<datalist>` of the creation form.
-Like `niveis-urgencia`, it must stay registered before `/api/tickets/:id`.
+**Registry of Locais (MEL-08).** Model `Local` (per Unidade, `ativo` for soft-disable, never
+deleted), routes in `routes/locais.ts`, page `pages/locais/`. Admin manages any Unidade
+(`unidadeId`), Diretor/Gestor their whole own Unidade (not sector-scoped); another Unidade's local
+is 404, other roles get 403. `Ticket.local` stays as a historical copy: renaming a local never
+rewrites tickets. Creating a local, or a `PUT` that leaves it active, links the Unidade's unlinked
+tickets with the same text in the same transaction (`vincularChamadosOutro()`).
+Names are unique per Unidade case-insensitively through the index
+`("unidadeId", lower("nome"))`, which lives **only in the migration** `*_cadastro_locais_e_cargo`
+because Prisma cannot declare expression indexes (`migrate diff` ignores it — never drop it).
+Compare names with `lower()` in SQL (`buscarLocalPorNome()`), not Prisma's insensitive `equals`,
+which is an `ILIKE` and treats `%`/`_` as wildcards. `SeletorLocal.tsx` is the picker used both in
+the creation form and in the correction. `backend/src/test-locais.ts` is the smoke script.
 
 `PATCH /api/tickets/:id/local` corrects the local of an open ticket and **recomposes the
-title** through the same `buildTicketTitulo()` — it is the third caller, and the reason the
-formula lives in `lib/local.ts` rather than in each creation path. Normalization resolves
-against the **ticket's** Unidade, not the editor's, so an Admin fixing another Unidade's
-ticket lands on that Unidade's canonical spelling. Who may correct: the owning Solicitante,
+title** through the same functions. It resolves against the **ticket's** Unidade, not the
+editor's, so an Admin fixing another Unidade's ticket picks from that Unidade's registry. Who may correct: the owning Solicitante,
 the **assigned** Técnico, and Gestor/Diretor/Admin within scope; the window closes at
 `FECHADO`. The route deliberately splits its refusals — **404** out of scope (repo
 convention), **403** in scope without the right (the non-assigned Técnico already reads the
@@ -167,6 +175,11 @@ the client's request. `Ticket.local` is nullable: tickets created before the fie
 - `ProblemType` ("Tipo de Problema") — Admin-only CRUD via `/api/problem-types`, belongs to a Sector, carries `slaMinutes`. `GET /api/problem-types?sectorId=` filters by sector.
 - A `User` may have an optional `sectorId`; a `Ticket` carries both `sectorId` and `problemTypeId` (both optional) set at creation.
 - `slaMinutes` is currently configuration/reporting metadata — no automated SLA breach job exists.
+
+### User Cargo & User Listing
+
+- `User.cargo` ("Função / Cargo", MEL-07) is optional free text. `backend/src/lib/cargo.ts` reuses the spelling already in use **in any Unidade**; `GET /api/usuarios/cargos` feeds the suggestions. On `PUT`, an absent `cargo` leaves it unchanged and an empty one clears it; self-edit cannot change it (403). Ticket detail returns `solicitante.cargo`.
+- `GET /api/usuarios` (MEL-09) returns `{ itens, total, pagina, porPagina }` and takes `busca` (name, e-mail or CPF digits), `sectorId`, `cargo`, `role`, `situacao` (`ATIVO|INATIVO|BLOQUEADO`), `unidadeId` (Admin only), `pagina`, `porPagina` (≤ 100). Filters are always ANDed onto `manageableUsersWhere()` ∪ self, so none widens the scope. `backend/src/test-usuarios-busca.ts` is the smoke script.
 
 ### Ticket Attachments (Google Cloud Storage)
 
@@ -200,8 +213,9 @@ Each resource domain has its own route module under `backend/src/routes/`, all r
 | Module | Endpoints | Role gate |
 | --- | --- | --- |
 | `auth.ts` | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | public / authenticated |
-| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/locais`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `POST /api/tickets/:id/anexos`, `DELETE /api/tickets/:id/anexos/:anexoId`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
-| `usuarios.ts` | `GET|POST /api/usuarios`, `PUT|DELETE /api/usuarios/:id`, `PATCH /api/usuarios/:id/{deactivate,activate}` | Admin, Diretor, Gestor |
+| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `POST /api/tickets/:id/anexos`, `DELETE /api/tickets/:id/anexos/:anexoId`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
+| `locais.ts` | `GET|POST /api/locais`, `GET /api/locais/outros`, `PUT /api/locais/:id` | authenticated (active locals); Admin, Diretor, Gestor (management) |
+| `usuarios.ts` | `GET|POST /api/usuarios`, `GET /api/usuarios/cargos`, `PUT|DELETE /api/usuarios/:id`, `PATCH /api/usuarios/:id/{deactivate,activate}` | Admin, Diretor, Gestor |
 | `unidades.ts` | `GET|POST /api/unidades`, `PUT|DELETE /api/unidades/:id` | Admin (writes) |
 | `sectors.ts` | `GET|POST /api/sectors`, `PUT|DELETE /api/sectors/:id` | Admin (writes) |
 | `problem-types.ts` | `GET|POST /api/problem-types`, `PUT|DELETE /api/problem-types/:id` | Admin (writes) |
@@ -217,7 +231,7 @@ The `backend/src/test-*.ts` files are standalone tsx scripts for manual smoke-te
 
 ### Shared Schema Layer
 
-`shared/src/schemas/` contains Zod schemas for `auth`, `user`, `unidade`, `sector`, `problem-type` and `ticket`. Types are inferred and re-exported from `shared/src/index.ts`. Both backend and frontend import from `@helpdesk/shared`, which guarantees validation parity between client and server. Because it is consumed as built output (`dist/`), **build `shared` before the other workspaces**.
+`shared/src/schemas/` contains Zod schemas for `auth`, `user`, `unidade`, `local`, `sector`, `problem-type` and `ticket`. Types are inferred and re-exported from `shared/src/index.ts`. Both backend and frontend import from `@helpdesk/shared`, which guarantees validation parity between client and server. Because it is consumed as built output (`dist/`), **build `shared` before the other workspaces**.
 
 ### Frontend Structure
 
@@ -226,7 +240,7 @@ The `backend/src/test-*.ts` files are standalone tsx scripts for manual smoke-te
 - **Routing:** `frontend/src/App.tsx` — all routes with role-gated `ProtectedRoute` wrappers; `/` redirects Solicitante to `/chamados` and everyone else to `/dashboard`
 - **Layout:** `frontend/src/components/Layout.tsx` — shared shell with navbar, role-based nav links, notification bell
 - **Routing note:** `/abrir-chamado` is open to every role; "Meus Chamados" for non-Solicitantes is `/chamados?meus=1`.
-- **Pages:** `frontend/src/pages/` — `Login`, `ChangePassword`, `Dashboard`, `Relatorios`, `Chamados`, `DetalhesChamado`, `AbrirChamado`, plus admin areas `usuarios/`, `unidades/`, `setores/` (Tipos de Ocorrência) and `tipos-problema/`
+- **Pages:** `frontend/src/pages/` — `Login`, `ChangePassword`, `Dashboard`, `Relatorios`, `Chamados`, `DetalhesChamado`, `AbrirChamado`, plus admin areas `usuarios/`, `unidades/`, `locais/`, `setores/` (Tipos de Ocorrência) and `tipos-problema/`
 
 ## Deployment (Google Cloud Platform)
 
@@ -259,7 +273,7 @@ The email variables are wired through the `_EMAIL_FROM` and `_FRONTEND_URL` subs
 
 ## OpenSpec (Spec-Driven Development)
 
-This project uses **OpenSpec** for planning and tracking changes. The configuration is in `openspec/config.yaml`. Base specs live in `openspec/specs/` (auth, rbac, unit-management, user-management, sector-management, ticket-creation, ticket-query, ticket-workflow, ticket-assignment, ticket-management, ticket-attachments, ticket-messaging, satisfaction, dashboard, reports-metrics, reports-pdf, in-app-notifications, email-notifications, core-ui, deploy-gcp, deploy-guide-powershell, project-readme). Completed changes are archived under `openspec/changes/archive/`.
+This project uses **OpenSpec** for planning and tracking changes. The configuration is in `openspec/config.yaml`. Base specs live in `openspec/specs/` (auth, rbac, unit-management, user-management, sector-management, ticket-creation, ticket-query, ticket-workflow, ticket-assignment, ticket-management, ticket-attachments, ticket-messaging, satisfaction, dashboard, reports-metrics, reports-pdf, location-management, in-app-notifications, email-notifications, core-ui, deploy-gcp, deploy-guide-powershell, project-readme). Completed changes are archived under `openspec/changes/archive/`.
 
 OpenSpec CLI commands are available via `.claude/commands/opsx/` (slash commands) and `.claude/skills/openspec-*`. Key workflow:
 - `opsx:new` — create a new change proposal

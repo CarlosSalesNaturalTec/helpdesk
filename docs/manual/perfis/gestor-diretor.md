@@ -28,7 +28,7 @@ Em um chamado que ainda não está fechado, reatribua o Técnico (ou Gestor) res
 
 Em um chamado que ainda não está fechado, clique no lápis ao lado de **Local**, na tela do chamado, para corrigir a localidade. O Gestor corrige chamados da sua própria área; o Diretor, de qualquer área da Unidade.
 
-Além de consertar uma sala trocada, isso serve para **padronizar grafias**: como as sugestões oferecidas na abertura saem dos locais já usados na Unidade, "Sala Medicação" e "Sala de Medicação" convivem como duas sugestões diferentes até que alguém uniformize. Ao corrigir para a grafia padronizada, a lista de sugestões da Unidade passa a refletir a correção.
+Além de consertar uma sala trocada, isso serve para **padronizar**: um chamado aberto como "Outro", com a etiqueta **não cadastrado**, pode ser trocado pelo local correspondente da lista. Se o ambiente ainda não existe no cadastro, inclua-o em [Locais](../funcionalidades/locais.md).
 
 O título do chamado é recomposto com o novo local e a alteração fica no histórico, com autor, data e os valores anterior e novo. Havendo Técnico atribuído, ele é notificado (in-app e e-mail) da mudança — o Solicitante não é, para não gerar ruído com uma correção apenas ortográfica.
 
@@ -42,6 +42,10 @@ Além do fechamento normal (feito pelo Solicitante com avaliação), Gestor, Dir
 
 Num chamado que **você mesmo abriu**, o fechamento administrativo não aparece: como autor, você usa **✓ Finalizar e Avaliar**, como qualquer Solicitante.
 
+## Locais da Unidade
+
+Em **Locais**, Gestor e Diretor mantêm a lista de ambientes oferecida na abertura de chamados da Unidade: criam, renomeiam, inativam e incluem no cadastro os locais informados como "Outro". Veja [Locais](../funcionalidades/locais.md).
+
 ## Gestão de usuários da Unidade
 
 Em **Usuários**, Gestor e Diretor cadastram, editam, desativam, reativam e excluem usuários da própria Unidade — mas cada perfil alcança apenas parte dela. Quem você pode gerenciar depende do seu perfil:
@@ -54,9 +58,19 @@ Em **Usuários**, Gestor e Diretor cadastram, editam, desativam, reativam e excl
 
 "Gerenciar" vale para todas as operações da tela: **listar, cadastrar, editar, desativar, reativar e excluir**. A listagem de **Usuários** mostra apenas quem você pode gerenciar, mais o seu próprio cadastro (marcado com "Você") — por isso um Gestor de "Manutenção" não encontra na tela os Técnicos de "Tecnologia", os outros Gestores, o Diretor nem o Administrador da Unidade.
 
-O seletor de **Papel / Função** oferece somente os perfis que você pode atribuir: o Gestor vê "Solicitante" e "Técnico"; o Diretor vê também "Gestor". **Criar, editar ou desativar um Diretor ou um Administrador é atribuição exclusiva do Administrador do Sistema** — inclusive para o Diretor, que não cadastra outro Diretor.
+O seletor de **Papel** oferece somente os perfis que você pode atribuir: o Gestor vê "Solicitante" e "Técnico"; o Diretor vê também "Gestor". **Criar, editar ou desativar um Diretor ou um Administrador é atribuição exclusiva do Administrador do Sistema** — inclusive para o Diretor, que não cadastra outro Diretor.
 
 O campo de Unidade fica fixo na sua Unidade ao criar ou editar um usuário; somente o Administrador pode criar usuários em outras Unidades. Quando **um Gestor cadastra um Técnico**, a Área de atuação já vem preenchida com a sua própria área e não pode ser alterada.
+
+### Buscar e filtrar
+
+A busca encontra por parte do **nome**, do **e-mail** ou do **CPF** (com ou sem pontuação). Combine-a com os filtros de **Tipo de Ocorrência**, **Função**, **Papel** e **Situação** (ativo, inativo ou bloqueado). Nenhum filtro mostra alguém fora do seu alcance. A lista vem em ordem de nome, 20 por página, com o total encontrado. Os filtros ficam no endereço da página: recarregar ou compartilhar o link mantém o recorte. **Limpar filtros** volta à lista completa.
+
+### Função / Cargo
+
+O campo **Função / Cargo** é opcional e registra a profissão da pessoa: Enfermeiro, Médica, Recepcionista. Ele sugere as funções já usadas; prefira uma delas, para que o filtro reúna todos. Diferenças de maiúsculas e de espaços são ajustadas para a grafia já existente. A função aparece na listagem e, na tela do chamado, junto ao nome de quem o abriu. Não confunda com o **Papel**, que define o que a pessoa pode fazer no sistema.
+
+Ninguém altera a própria função: ela é editada por quem gerencia o usuário.
 
 ### O campo "Área de atuação"
 

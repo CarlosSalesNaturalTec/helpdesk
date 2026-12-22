@@ -138,6 +138,15 @@ export const Layout: React.FC = () => {
               </Link>
             )}
 
+            {showUsuarios && (
+              <Link
+                to="/locais"
+                className={`nav-link ${location.pathname.startsWith('/locais') ? 'active' : ''}`}
+              >
+                Locais
+              </Link>
+            )}
+
             {showUnidades && (
               <>
                 <Link

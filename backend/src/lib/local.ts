@@ -6,6 +6,7 @@
  * caminhos de criação de chamado (com e sem anexo) chamam daqui.
  */
 
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 
 /** Teto da coluna `Ticket.titulo` no banco. */
@@ -25,30 +26,65 @@ export function normalizeLocal(valor: string): string {
   return valor.replace(/\s+/g, ' ').trim();
 }
 
+/** Cliente Prisma ou transação em curso. */
+type Db = Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw' | 'local'>;
+
+/** Recusa do local informado; as rotas respondem 400 com a mensagem. */
+export class LocalErro extends Error {}
+
 /**
- * Resolve o local a gravar: se a Unidade já registrou um local que case sem
- * diferenciar maiúsculas de minúsculas, devolve a grafia já existente; senão,
- * devolve o valor normalizado.
- *
- * Isso impede que "Recepção", "recepção" e "Recepção " virem três sugestões
- * distintas no `<datalist>` do formulário de abertura.
+ * Local da Unidade com esse nome, ativo ou não, sem diferença de caixa. A comparação é a mesma
+ * `lower()` do índice único; o `equals` insensível do Prisma vira ILIKE, em que `%` e `_` no nome
+ * casariam com qualquer coisa.
  */
-export async function resolveLocal(valor: string, unidadeId: number): Promise<string> {
-  const normalizado = normalizeLocal(valor);
-  if (normalizado === '') {
-    return normalizado;
+export async function buscarLocalPorNome(nome: string, unidadeId: number, db: Db = prisma) {
+  const linhas = await db.$queryRaw<Array<{ id: number; nome: string; ativo: boolean }>>`
+    SELECT "id", "nome", "ativo" FROM "Local"
+    WHERE "unidadeId" = ${unidadeId} AND lower("nome") = lower(${nome})`;
+  return linhas[0] ?? null;
+}
+
+/**
+ * Resolve o local de um chamado contra o cadastro da Unidade **do chamado** (E4, D2). É a fonte
+ * única da regra: as duas formas de abertura e a correção passam por aqui.
+ *
+ * - `localId`: tem de ser um local ativo dessa Unidade; o texto é o nome do cadastro.
+ * - `local` (texto de "Outro"): se coincidir com um local ativo, vincula a ele com a grafia do
+ *   cadastro; senão fica sem vínculo, com o texto normalizado.
+ */
+export async function resolverLocalDoChamado(
+  informado: { localId?: number; local?: string },
+  unidadeId: number,
+): Promise<{ localId: number | null; texto: string }> {
+  if (informado.localId !== undefined) {
+    const local = await prisma.local.findFirst({
+      where: { id: informado.localId, unidadeId, ativo: true },
+      select: { id: true, nome: true },
+    });
+    if (!local) {
+      throw new LocalErro('O local escolhido não está disponível. Escolha outro local da lista.');
+    }
+    return { localId: local.id, texto: local.nome };
   }
 
-  const existente = await prisma.ticket.findFirst({
-    where: {
-      unidadeId,
-      local: { equals: normalizado, mode: 'insensitive' },
-    },
-    select: { local: true },
-    orderBy: { criadoEm: 'asc' },
-  });
+  const texto = normalizeLocal(informado.local ?? '');
+  const existente = await buscarLocalPorNome(texto, unidadeId);
+  return existente?.ativo
+    ? { localId: existente.id, texto: existente.nome }
+    : { localId: null, texto };
+}
 
-  return existente?.local ?? normalizado;
+/**
+ * Vincula ao local os chamados "Outro" da Unidade cujo texto coincide, sem diferença de caixa
+ * (E4, D4). O texto e o título dos chamados não mudam. Devolve quantos foram vinculados.
+ */
+export async function vincularChamadosOutro(
+  local: { id: number; nome: string; unidadeId: number },
+  db: Db = prisma,
+): Promise<number> {
+  return db.$executeRaw`
+    UPDATE "Ticket" SET "localId" = ${local.id}
+    WHERE "unidadeId" = ${local.unidadeId} AND "localId" IS NULL AND lower("local") = lower(${local.nome})`;
 }
 
 /**

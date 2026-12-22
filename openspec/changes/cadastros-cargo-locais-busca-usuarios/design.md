@@ -66,12 +66,18 @@ local é físico e não pertence a um setor (decisão §3).
 ### D4. Locais "Outro" e "Incluir no cadastro"
 
 `GET /api/locais/outros?unidadeId=` devolve os textos distintos dos chamados da Unidade com
-`localId` nulo, com a contagem de chamados de cada um.
+`localId` nulo, com a contagem de chamados de cada um e, se o cadastro já tem esse nome, o local
+existente (`localExistente`).
 
 Criar um local (`POST /api/locais`), seja pela ação "Incluir no cadastro" ou pelo formulário,
 **vincula na mesma transação** os chamados da Unidade sem vínculo cujo texto coincide sem
 diferença de caixa. A regra é uma só, e a lista de "Outros" se esvazia sozinha. O texto dos
 chamados não muda (D1).
+
+O mesmo vínculo ocorre em `PUT /api/locais/:id` quando o local termina ativo. Sem isso, um texto
+cujo nome já está no cadastro ficaria preso em "Outros", porque incluí-lo daria 409: é o caso do
+nome de um local inativo e dos chamados abertos pela revisão antiga durante o deploy. Para esses,
+a tela oferece "Reativar no cadastro" ou "Vincular ao cadastro".
 
 ### D5. Carga inicial na migração
 
@@ -79,6 +85,9 @@ chamados não muda (D1).
 2. Insere um `Local` por par (Unidade, texto sem diferença de caixa) dos chamados existentes. A
    grafia escolhida é a mais frequente, com desempate pela primeira em ordem alfabética.
 3. Preenche `Ticket.localId` pelo mesmo casamento.
+
+Um texto acima de 60 caracteres fica de fora, como "Outro": a coluna antiga comporta 100, embora a
+aplicação nunca tenha aceito mais de 60, e a migração não pode derrubar o deploy.
 
 Todos os locais nascem ativos. A gestão depois inativa o que for lixo. A migração é aditiva e
 roda numa base de poucos milhares de chamados.
@@ -105,7 +114,8 @@ corrigindo outra Unidade vê a lista dela. O detalhe marca os chamados "Outro" c
   MEL-10 compara Unidades. Nome de função não é dado da Unidade.
 - `GET /api/usuarios/cargos` (Admin, Diretor e Gestor) devolve os cargos distintos para o
   `<datalist>`.
-- Só quem gerencia o usuário edita o cargo; a auto-edição continua restrita a dados pessoais.
+- Só quem gerencia o usuário edita o cargo; na auto-edição, um cargo diferente do atual é recusado
+  com 403. Na edição, o campo ausente mantém o cargo e o vazio o apaga.
 - O detalhe do chamado inclui `solicitante.cargo`.
 
 ### D8. Listagem de usuários: filtros e paginação no servidor
@@ -115,7 +125,7 @@ corrigindo outra Unidade vê a lista dela. O detalhe marca os chamados "Outro" c
 
 - `busca`:
   - nome e e-mail por `contains`, sem diferença de caixa;
-  - CPF pelos dígitos, quando a busca tem algum;
+  - CPF pelos dígitos, quando a busca só tem dígitos e pontuação ("Maria 2" não é CPF);
 - `sectorId`, `cargo` (igualdade sem diferença de caixa), `role`;
 - `situacao` = `ATIVO` | `INATIVO` | `BLOQUEADO` (bloqueado = `lockedUntil > now()`);
 - `unidadeId` (só Admin);
@@ -136,5 +146,5 @@ de chamados.
 - **Carga inicial com grafias ruins**: a migração preserva o que existe. A limpeza é da gestão,
   que agora tem a tela para isso.
 - **Índice funcional fora do `schema.prisma`**: o Prisma não declara `lower()`. O índice vive só
-  na migração, com comentário no schema; um `migrate dev` futuro pode propor removê-lo e deve
-  ser recusado. Fica anotado no `CLAUDE.md`.
+  na migração, com comentário no schema. Conferido com `prisma migrate diff`: o Prisma ignora
+  índices por expressão e não propõe removê-lo. Fica anotado no `CLAUDE.md`.

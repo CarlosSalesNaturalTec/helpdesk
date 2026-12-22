@@ -39,7 +39,7 @@ O Administrador SHALL manter os locais de qualquer Unidade. Diretor e Gestor SHA
 - **THEN** recebe apenas os locais ativos da "Unidade A"
 
 ### Requirement: Locais informados como "Outro"
-A tela "Locais" SHALL apresentar à gestão os textos de local informados como "Outro" em chamados da Unidade, sem vínculo ao cadastro, com a quantidade de chamados de cada um, e SHALL oferecer a ação "Incluir no cadastro". Criar um local, por essa ação ou pelo formulário, SHALL vincular a ele os chamados da Unidade sem vínculo cujo texto coincida, sem diferença de caixa.
+A tela "Locais" SHALL apresentar à gestão os textos de local informados como "Outro" em chamados da Unidade, sem vínculo ao cadastro, com a quantidade de chamados de cada um, e SHALL oferecer a ação "Incluir no cadastro". Criar um local, por essa ação ou pelo formulário, SHALL vincular a ele os chamados da Unidade sem vínculo cujo texto coincida, sem diferença de caixa. O mesmo SHALL ocorrer quando um local existente é salvo como ativo; se o texto já for o nome de um local do cadastro, a tela SHALL oferecer reativá-lo ou vinculá-lo, em vez de incluí-lo.
 
 #### Scenario: Incluir um "Outro" no cadastro
 - **WHEN** três chamados da "Unidade A" foram abertos com o local "Outro: Copa do 2º andar" e o Gestor aciona "Incluir no cadastro" para esse texto
@@ -48,6 +48,10 @@ A tela "Locais" SHALL apresentar à gestão os textos de local informados como "
 #### Scenario: Cadastro manual também vincula
 - **WHEN** a gestão cria pelo formulário o local "Farmácia" e já existem chamados "Outro" com o texto "farmácia" na Unidade
 - **THEN** esses chamados passam a apontar para o local "Farmácia"
+
+#### Scenario: "Outro" com o nome de um local inativo
+- **WHEN** "Sala 3" está inativa, há um chamado "Outro" com o texto "sala 3" e o Gestor aciona "Reativar no cadastro"
+- **THEN** "Sala 3" volta a ficar ativa e o chamado passa a apontar para ela
 
 ### Requirement: Carga inicial do cadastro de Locais
 Na implantação, o sistema SHALL criar o cadastro a partir dos locais já registrados em chamados: um local ativo por Unidade e texto, sem diferença de caixa, com a grafia mais frequente. Cada chamado existente SHALL ser vinculado ao local correspondente.

@@ -7,7 +7,7 @@ import { validateTransition } from '../lib/workflow.js';
 import { NotificationService } from '../services/notification.js';
 import { armazenamentoConfigurado } from '../lib/storage.js';
 import { AnexoErro, lerMultipart, validarArquivos, enviarAnexos, apagarAnexos } from '../lib/attachment.js';
-import { resolveLocal, buildTicketTitulo } from '../lib/local.js';
+import { LocalErro, resolverLocalDoChamado, buildTicketTitulo } from '../lib/local.js';
 import { resolvePendenciaMotivo, listPendenciaMotivos } from '../lib/pendencia.js';
 import { inicioAtendimentoAtual } from '../lib/resolucao.js';
 import {
@@ -60,7 +60,9 @@ export async function ticketRoutes(fastify: FastifyInstance) {
 
       // Converter campos numéricos
       const rawData = {
-        local: campos['local'],
+        // Um dos dois: `localId` (cadastro) ou `local` ("Outro"). Um frontend antigo só manda o texto.
+        localId: campos['localId'] ? Number(campos['localId']) : undefined,
+        local: campos['local'] || undefined,
         descricao: campos['descricao'],
         sectorId: campos['sectorId'] ? parseInt(campos['sectorId'], 10) : undefined,
         problemTypeId: campos['problemTypeId'] ? parseInt(campos['problemTypeId'], 10) : undefined,
@@ -76,7 +78,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: parseResult.error.format() });
       }
 
-      const { local: localInformado, descricao, sectorId, problemTypeId } = parseResult.data;
+      const { descricao, sectorId, problemTypeId } = parseResult.data;
       const urgencia = parseResult.data.urgencia ?? null;
 
       if (arquivos.length > 0 && !armazenamentoConfigurado()) {
@@ -92,7 +94,14 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: 'Tipo de problema inválido' });
       }
 
-      const local = await resolveLocal(localInformado, user.unidadeId);
+      let localResolvido: Awaited<ReturnType<typeof resolverLocalDoChamado>>;
+      try {
+        localResolvido = await resolverLocalDoChamado(parseResult.data, user.unidadeId);
+      } catch (err) {
+        if (err instanceof LocalErro) return reply.status(400).send({ error: err.message });
+        throw err;
+      }
+      const { texto: local, localId } = localResolvido;
       const titulo = buildTicketTitulo(problemType.nome, local);
 
       // O chamado nasce antes dos anexos: o id compõe o caminho dos objetos. Se o envio falhar,
@@ -101,6 +110,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         data: {
           titulo,
           local,
+          localId,
           descricao,
           sectorId,
           problemTypeId,
@@ -272,47 +282,9 @@ export async function ticketRoutes(fastify: FastifyInstance) {
     }
   );
 
-  // 3a. Localidades já usadas, para as sugestões do campo "Onde está o problema?".
-  // Precisa ficar ANTES de GET /api/tickets/:id, senão o Fastify casa :id = "locais"
-  // (mesma armadilha já documentada para niveis-urgencia).
-  fastify.get(
-    '/api/tickets/locais',
-    { preHandler: [authRequired, requirePasswordChange] },
-    async (request: FastifyRequest, reply: FastifyReply) => {
-      const user = request.user!;
-      const queryParse = z
-        .object({ unidadeId: z.coerce.number().int().positive().optional() })
-        .safeParse(request.query);
-      if (!queryParse.success) {
-        return reply.status(400).send({ error: queryParse.error.format() });
-      }
-
-      // Nomes de salas de uma Unidade não devem vazar para outra: só o Admin
-      // enxerga além da própria Unidade, e pode estreitar com ?unidadeId=
-      // (mesmo padrão de dashboard.ts e reports.ts).
-      const where: { local: { not: null }; unidadeId?: number } = { local: { not: null } };
-      if (user.role === 'ADMIN') {
-        if (queryParse.data.unidadeId) {
-          where.unidadeId = queryParse.data.unidadeId;
-        }
-      } else {
-        where.unidadeId = user.unidadeId;
-      }
-
-      const rows = await prisma.ticket.findMany({
-        where,
-        select: { local: true },
-        distinct: ['local'],
-        orderBy: { local: 'asc' },
-      });
-
-      return reply.send(rows.map((r) => r.local).filter((l): l is string => l !== null));
-    }
-  );
-
-  // 3a-bis. Razões de pendência já registradas, para as sugestões do campo
+  // 3a. Razões de pendência já registradas, para as sugestões do campo
   // "Razão da Pendência". Precisa ficar ANTES de GET /api/tickets/:id, senão o Fastify
-  // casa :id = "razoes-pendencia" (mesma armadilha de niveis-urgencia e locais).
+  // casa :id = "razoes-pendencia" (mesma armadilha de niveis-urgencia).
   fastify.get(
     '/api/tickets/razoes-pendencia',
     {
@@ -401,7 +373,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         where: { id },
         include: {
           solicitante: {
-            select: { id: true, nome: true, email: true },
+            select: { id: true, nome: true, email: true, cargo: true },
           },
           tecnico: {
             select: { id: true, nome: true, email: true },
@@ -1150,14 +1122,26 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       // A grafia canônica que importa é a da Unidade onde fica a sala — a do chamado,
       // não a de quem corrige (design D4).
       const localAnterior = ticket.local;
-      const localNovo = await resolveLocal(parseResult.data.local, ticket.unidadeId);
+      let localResolvido: Awaited<ReturnType<typeof resolverLocalDoChamado>>;
+      try {
+        localResolvido = await resolverLocalDoChamado(parseResult.data, ticket.unidadeId);
+      } catch (err) {
+        if (err instanceof LocalErro) return reply.status(400).send({ error: err.message });
+        throw err;
+      }
+      const { texto: localNovo, localId } = localResolvido;
 
       if (localNovo === localAnterior) {
-        // Nada mudou: não registra evento nem notifica, para não poluir a linha do tempo.
+        // O texto não mudou: não registra evento nem notifica, para não poluir a linha do
+        // tempo. O vínculo com o cadastro, se mudou, é ajustado em silêncio.
+        if (localId !== ticket.localId) {
+          await prisma.ticket.update({ where: { id }, data: { localId } });
+        }
         return reply.send({
           id: ticket.id,
           numero: ticket.numero.toString(),
           local: ticket.local,
+          localId,
           titulo: ticket.titulo,
           message: 'A localidade informada já era a do chamado.',
         });
@@ -1173,7 +1157,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
       const [updatedTicket] = await prisma.$transaction([
         prisma.ticket.update({
           where: { id },
-          data: { local: localNovo, titulo },
+          data: { local: localNovo, localId, titulo },
         }),
         prisma.ticketHistory.create({
           data: {
@@ -1201,6 +1185,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         id: updatedTicket.id,
         numero: updatedTicket.numero.toString(),
         local: updatedTicket.local,
+        localId: updatedTicket.localId,
         titulo: updatedTicket.titulo,
         message: 'Localidade do chamado corrigida com sucesso!',
       });

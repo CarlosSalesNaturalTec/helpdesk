@@ -14,7 +14,6 @@ import {
   adicionarAnexos,
   updateTicketLocal,
   classificarUrgencia,
-  getLocais,
   getRazoesPendencia,
 } from '../api/tickets.js';
 import {
@@ -30,11 +29,12 @@ import {
   validarHoraResolucao,
   formatarDataHora,
 } from '@helpdesk/shared';
-import type { NivelUrgenciaType } from '@helpdesk/shared';
+import type { NivelUrgenciaType, UpdateTicketLocalInput } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { StarRating } from '../components/StarRating.js';
 import { apiClient } from '../api/client.js';
 import { SeletorAnexos } from '../components/SeletorAnexos.js';
+import { SeletorLocal, localParaEnvio, validarLocalEscolhido, type LocalEscolhido } from '../components/SeletorLocal.js';
 import { SecaoAnexos } from '../components/SecaoAnexos.js';
 
 /** Data no formato do `<input type="datetime-local">`, na hora local do aparelho. */
@@ -77,7 +77,7 @@ export const DetalhesChamado: React.FC = () => {
 
   // Correção do local: edição embutida no próprio campo, com erro exibido ali mesmo
   const [editingLocal, setEditingLocal] = useState(false);
-  const [localDraft, setLocalDraft] = useState('');
+  const [localDraft, setLocalDraft] = useState<LocalEscolhido | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
   // Comprovação escolhida no modal "Marcar como Resolvido" (MEL-05)
@@ -108,15 +108,6 @@ export const DetalhesChamado: React.FC = () => {
     queryKey: ['reassignCandidates', id],
     queryFn: () => getReassignCandidates(id),
     enabled: showReassignModal && id > 0 && ['ADMIN', 'GESTOR', 'DIRETOR'].includes(user?.role || ''),
-  });
-
-  // Sugestões de local para a correção: as da Unidade **do chamado**, que para um
-  // Admin corrigindo chamado de outra Unidade não são as dele. Só é buscada quando
-  // o campo entra em edição.
-  const { data: locaisSugeridos = [] } = useQuery({
-    queryKey: ['locais', ticket?.unidadeId],
-    queryFn: () => getLocais(ticket?.unidadeId),
-    enabled: editingLocal && !!ticket?.unidadeId,
   });
 
   // Sugestões da Razão da Pendência: as razões já registradas no escopo do usuário, cujo
@@ -218,12 +209,10 @@ export const DetalhesChamado: React.FC = () => {
   });
 
   const localMutation = useMutation({
-    mutationFn: (novoLocal: string) => updateTicketLocal(id, novoLocal),
+    mutationFn: (novoLocal: UpdateTicketLocalInput) => updateTicketLocal(id, novoLocal),
     onSuccess: () => {
       setEditingLocal(false);
       setLocalError(null);
-      // O local corrigido passa a valer como sugestão da Unidade
-      queryClient.invalidateQueries({ queryKey: ['locais'] });
       invalidateQueries();
     },
     onError: (err: any) => {
@@ -235,21 +224,28 @@ export const DetalhesChamado: React.FC = () => {
   });
 
   const handleSubmitLocal = () => {
-    const valor = localDraft.trim();
-    if (valor.length < 2) {
-      setLocalError('O local deve ter no mínimo 2 caracteres');
+    const erro = validarLocalEscolhido(localDraft);
+    if (erro) {
+      setLocalError(erro);
       return;
     }
-    if (valor.length > 60) {
-      setLocalError('O local deve ter no máximo 60 caracteres');
+    // Nada mudou: fecha sem consultar o servidor, que recusaria um local já inativado.
+    if (localDraft?.tipo === 'cadastro' && localDraft.id === ticket?.localId && localDraft.nome === ticket?.local) {
+      cancelEditingLocal();
       return;
     }
     setLocalError(null);
-    localMutation.mutate(valor);
+    localMutation.mutate(localParaEnvio(localDraft));
   };
 
   const startEditingLocal = () => {
-    setLocalDraft(ticket?.local || '');
+    setLocalDraft(
+      !ticket?.local
+        ? null
+        : ticket.localId
+          ? { tipo: 'cadastro', id: ticket.localId, nome: ticket.local }
+          : { tipo: 'outro', texto: ticket.local },
+    );
     setLocalError(null);
     setEditingLocal(true);
   };
@@ -625,6 +621,9 @@ export const DetalhesChamado: React.FC = () => {
               <div>
                 <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Solicitante</span>
                 <strong style={{ color: 'var(--text-main)' }}>{ticket.solicitante.nome}</strong>
+                {ticket.solicitante.cargo && (
+                  <span style={{ display: 'block', fontSize: '13px', color: 'var(--text-main)', marginTop: '2px' }}>{ticket.solicitante.cargo}</span>
+                )}
                 <span style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{ticket.solicitante.email}</span>
               </div>
               <div>
@@ -646,32 +645,17 @@ export const DetalhesChamado: React.FC = () => {
                 <span style={{ color: 'var(--text-muted)', display: 'block', marginBottom: '4px' }}>Local</span>
                 {editingLocal ? (
                   <div>
-                    <input
-                      type="text"
-                      list="locais-correcao"
-                      className="input-field"
-                      value={localDraft}
-                      onChange={(e) => setLocalDraft(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') handleSubmitLocal();
-                        if (e.key === 'Escape') cancelEditingLocal();
+                    <SeletorLocal
+                      unidadeId={ticket.unidadeId}
+                      valor={localDraft}
+                      onChange={(v) => {
+                        setLocalDraft(v);
+                        setLocalError(null);
                       }}
-                      placeholder="Ex.: Recepção, Sala de Medicação"
-                      maxLength={60}
-                      autoComplete="off"
+                      erro={localError}
+                      onEscape={cancelEditingLocal}
                       autoFocus
-                      style={{ fontSize: '14px', padding: '6px 10px' }}
                     />
-                    <datalist id="locais-correcao">
-                      {locaisSugeridos.map((l) => (
-                        <option key={l} value={l} />
-                      ))}
-                    </datalist>
-                    {localError && (
-                      <span style={{ display: 'block', marginTop: '4px', fontSize: '12px', color: 'var(--danger)' }}>
-                        {localError}
-                      </span>
-                    )}
                     <div style={{ display: 'flex', gap: '8px', marginTop: '8px' }}>
                       <button
                         className="btn btn-primary"
@@ -697,6 +681,15 @@ export const DetalhesChamado: React.FC = () => {
                       <strong style={{ color: 'var(--text-main)' }}>{ticket.local}</strong>
                     ) : (
                       <em style={{ color: 'var(--text-muted)' }}>Não informado</em>
+                    )}
+                    {ticket.local && !ticket.localId && (
+                      <span
+                        className="badge-secondary"
+                        title="Local informado como &quot;Outro&quot;, fora do cadastro de Locais"
+                        style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '999px', border: '1px dashed var(--text-muted)', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}
+                      >
+                        não cadastrado
+                      </span>
                     )}
                     {canEditLocal && (
                       <button

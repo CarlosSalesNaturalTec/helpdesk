@@ -114,12 +114,13 @@ async function main() {
     where: { email: 'solicitante@helpdesk.com' },
     // Backfill: bases de desenvolvimento anteriores a estes campos
     // continuariam com CPF nulo se o update seguisse vazio.
-    update: { cpf: '100.000.000-02', telefone: '1130000002' },
+    update: { cpf: '100.000.000-02', cargo: 'Enfermeiro', telefone: '1130000002' },
     create: {
       nome: 'Carlos Solicitante',
       email: 'solicitante@helpdesk.com',
       cpf: '100.000.000-02',
       telefone: '1130000002',
+      cargo: 'Enfermeiro',
       senhaHash: hashComum,
       role: Role.SOLICITANTE,
       unidadeId: unidadePadrao.id,
@@ -215,12 +216,13 @@ async function main() {
     where: { email: 'solicitante2@helpdesk.com' },
     // Backfill: bases de desenvolvimento anteriores a estes campos
     // continuariam com CPF nulo se o update seguisse vazio.
-    update: { cpf: '100.000.000-07', telefone: '1130000007' },
+    update: { cpf: '100.000.000-07', cargo: 'Médica', telefone: '1130000007' },
     create: {
       nome: 'Silvia Secundária',
       email: 'solicitante2@helpdesk.com',
       cpf: '100.000.000-07',
       telefone: '1130000007',
+      cargo: 'Médica',
       senhaHash: hashComum,
       role: Role.SOLICITANTE,
       unidadeId: unidadeSecundaria.id,
@@ -441,7 +443,7 @@ async function main() {
   const t6 = await prisma.ticket.create({
     data: {
       titulo: 'Troca de teclado com defeito',
-      local: 'Recepção',
+      local: 'Copa do 2º andar', // "Outro": fica fora do cadastro
       descricao: 'A tecla espaço não funciona.',
       sectorId: sectorTecnologia.id,
       problemTypeId: createdProblemTypes['HARDWARE'],
@@ -548,6 +550,17 @@ async function main() {
     from: 'ABERTO',
     to: 'EM_ANDAMENTO',
   });
+
+  // Cadastro de Locais (MEL-08): mesma carga da migração — um Local por Unidade e texto — e o
+  // vínculo dos chamados. Também há um chamado "Outro", para exercitar a tela Locais.
+  const comLocal = await prisma.ticket.findMany({ where: { local: { not: null } }, orderBy: { id: 'asc' } });
+  for (const t of comLocal) {
+    if (t.id === t6.id) continue;
+    const local =
+      (await prisma.local.findFirst({ where: { unidadeId: t.unidadeId, nome: t.local! } })) ??
+      (await prisma.local.create({ data: { unidadeId: t.unidadeId, nome: t.local! } }));
+    await prisma.ticket.update({ where: { id: t.id }, data: { localId: local.id } });
+  }
 
   console.log('Seeding concluído com sucesso!');
 }

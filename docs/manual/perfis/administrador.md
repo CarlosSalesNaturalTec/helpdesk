@@ -18,9 +18,17 @@ Em **Tipos de Ocorrência** (o "Setor" internamente), cadastre as categorias de 
 
 Em **Tipos de Problema**, cadastre as subcategorias vinculadas a um Tipo de Ocorrência, cada uma com um **SLA em minutos** — o tempo alvo de atendimento usado como referência em relatórios. Não há hoje um job automático que sinalize violação de SLA.
 
+## Locais
+
+Em **Locais**, escolha a Unidade e mantenha a lista de ambientes oferecida na abertura de chamados. O Diretor e o Gestor fazem o mesmo na própria Unidade. Veja [Locais](../funcionalidades/locais.md).
+
 ## Usuários
 
 Em **Usuários**, o Administrador cadastra, edita, desativa, reativa e exclui usuários de qualquer Unidade e define o perfil (Solicitante, Técnico, Gestor, Diretor, Administrador). Para Técnicos e Gestores, é obrigatório selecionar a **Área de atuação** — o Tipo de Ocorrência que o usuário atende. Para o Gestor, essa escolha define o que ele gerencia (ex.: "Gestor de Manutenção").
+
+### Buscar e filtrar
+
+A busca encontra por parte do **nome**, do **e-mail** ou do **CPF** (com ou sem pontuação). Combine-a com os filtros de **Tipo de Ocorrência**, **Função**, **Papel** e **Situação** (ativo, inativo ou bloqueado) e, só para o Administrador, **Unidade**. A lista vem em ordem de nome, 20 por página, com o total encontrado. Os filtros ficam no endereço da página: recarregar ou compartilhar o link mantém o recorte. **Limpar filtros** volta à lista completa.
 
 ### Diretores e Administradores são geridos só pelo Administrador
 
@@ -44,6 +52,12 @@ Todo cadastro exige **nome completo**, **CPF**, **telefone** e **e-mail**, além
 **Digite apenas números nos dois campos: a pontuação é aplicada sozinha enquanto você digita.** Colar um valor já formatado também funciona — `(71) 99965-5578` e `71999655578` dão no mesmo. Na listagem, o telefone aparece formatado.
 
 O CPF é conferido apenas quanto ao **formato**; o sistema não valida os dígitos verificadores. A responsabilidade de digitar o número correto é de quem cadastra.
+
+### Função / Cargo
+
+O campo **Função / Cargo** é opcional e registra a profissão da pessoa: Enfermeiro, Médica, Recepcionista. Ele sugere as funções já usadas; prefira uma delas, para que o filtro reúna todos. Diferenças de maiúsculas e de espaços são ajustadas para a grafia já existente. A função aparece na listagem e, na tela do chamado, junto ao nome de quem o abriu. Não confunda com o **Papel**, que define o que a pessoa pode fazer no sistema.
+
+Ninguém altera a própria função: ela é editada por quem gerencia o usuário.
 
 ### Usuários cadastrados antes destes campos
 
