@@ -10,6 +10,10 @@
 > técnica) e `proposta-logomarca.md`. Referência do timbrado extraído do PDF:
 > `timbrado-referencia.jpg`.
 
+> **Situação em 22/12/2026: implementação encerrada.** Os 2 bugs e as 13 melhorias estão em `main` e
+> publicados. O WhatsApp (MEL-12) está pronto, mas desligado. O que falta depende do cliente e está em
+> "Encerramento", no fim deste documento.
+
 ## 1. Veredito geral
 
 Todos os itens são viáveis na arquitetura atual. Nenhum exige trocar de stack. O cliente
@@ -41,7 +45,7 @@ aceito, e fica registrado.
 | MEL-10 | Dashboard de causa-raiz | ✅ | G (4 d) | baixo | MEL-07, MEL-08 |
 | MEL-11 | Papel timbrado no PDF | ✅ | P (1,5 d) | baixo | original em alta (plano B: imagem atual) |
 | MEL-12 | Alertas por e-mail / WhatsApp (SMS fora) | ✅ | G (4 d) | médio (Z-API) | contrato Z-API + número |
-| MEL-13 | Redesign da logo | ➖ proposta aprovada (B + D) | P (0,5 d) | — | — |
+| MEL-13 | Redesign da logo | ✅ esboço 3 aplicado | P (0,5 d) | — | — |
 
 **Total estimado:** ~32,5 dias úteis de desenvolvimento (inclui manual do usuário e verificação de
 cada mudança), mais homologação do cliente. Cerca de 6 a 7 semanas com uma pessoa. A arte da
@@ -406,10 +410,10 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 | Situação | Etapas | Dias estimados |
 |---|---|---|
-| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4, E5, E6, E7 (WhatsApp desligado até as credenciais) | 32 |
-| 🔄 Implementada, aguardando merge | MEL-13 (esboço 3) | 0,5 |
+| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4, E5, E6, E7 (WhatsApp desligado até as credenciais), MEL-13 | 32,5 |
+| ⏳ A implementar | nenhuma | — |
 
-Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência) → E6 (relatórios) → E7 (notificações). O E8 foi
+Ordem de entrega: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência) → E6 (relatórios) → E7 (notificações) → MEL-13 (logomarca). O E8 foi
 antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
 homologação das etapas seguintes.
 
@@ -427,7 +431,7 @@ E5 Transfer.                       ██████                    MEL-04 
 E6 Relatórios                            ████████            MEL-10, MEL-11  [concluída]
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)  [concluída]
 E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)  [concluída]
-MEL-13      ✔ proposta aprovada (B + D) → esboço 3 → aplicação  [aguardando merge]
+MEL-13      ✔ proposta aprovada (B + D) → esboço 3 → aplicação  [concluída]
 Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒  (contínua, por etapa)
 ```
 
@@ -442,7 +446,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ✅ Concluída: PR #34, arquivada em 22/12/2026 |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ✅ Concluída: PR #35, arquivada em 22/12/2026. O WhatsApp é ligado quando chegarem as credenciais Z-API |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
-| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | 🔄 Implementada com o esboço 3: PR #36 aguardando merge, arquivada em 22/12/2026 |
+| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | ✅ Concluída com o esboço 3: PR #36, arquivada em 22/12/2026 |
 
 **Notas do cronograma**
 
@@ -462,3 +466,23 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
   e só remover as colunas antigas numa etapa posterior.
 - Considerar o recesso de fim de ano: com início em janeiro de 2027, a previsão de conclusão fica
   em ~8 semanas, contando a homologação.
+
+## 5. Encerramento (22/12/2026)
+
+**Depende do cliente**
+
+| Item | O que falta | O que fazer quando chegar |
+|---|---|---|
+| MEL-12 | Número dedicado conectado e credenciais da Z-API (instância, token e Client-Token) | Criar os segredos, mudar `_ZAPI_HABILITADO` para `'true'` e fazer um envio real de teste (`docs/Deploy_GCP.md`, seção 16) |
+| MEL-11 | Timbrado original em alta resolução | Substituir `backend/src/assets/timbrado-isetes.jpg`; se o desenho mudar, rever as margens em `timbrado.ts` |
+| MEL-13 | Códigos oficiais das cores, se existirem | Ajustar os SVGs e os PNGs derivados |
+| MEL-10 e MEL-12 | Funções e celulares preenchidos no cadastro de usuários | Nada: os dados valem na hora |
+| Todas | Homologação das etapas entregues | Tratar os ajustes que surgirem |
+
+**Sugestões fora do escopo da RFC** (nenhuma foi aprovada)
+
+- Alinhar as cores da interface, ainda roxas, à logomarca nova.
+- Eliminar a partida a frio (~8 s) no primeiro acesso, com `--min-instances=1` (custo mensal).
+- Restringir o acesso aos anexos, hoje públicos por decisão do cliente (~1 dia).
+- Remover as colunas de anexo antigas de `Ticket`, copiando antes o que tiver sobrado.
+- SMS, com outro fornecedor.
