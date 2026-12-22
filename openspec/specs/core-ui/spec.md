@@ -122,17 +122,6 @@ O sistema SHALL renderizar os gráficos com grade, eixos, dica de contexto (tool
 - **WHEN** um gestor gera o relatório em PDF, cuja imagem do gráfico é capturada do cliente e inserida numa página branca
 - **THEN** o gráfico impresso é legível e coerente com a página, sem fundo escuro
 
-### Requirement: Legibilidade da logomarca sobre fundo claro
-O sistema SHALL exibir a logomarca com contraste adequado sobre a interface clara. Como o ativo atual é desenhado para fundo escuro, o sistema SHALL acomodá-lo numa superfície escura contida, sem alterar o ativo.
-
-#### Scenario: Marca permanece legível na navbar
-- **WHEN** a navbar é exibida no tema claro
-- **THEN** a logomarca aparece sobre uma superfície que preserva seu contraste original
-
-#### Scenario: Acomodação não impede uma variante clara futura
-- **WHEN** um ativo claro da marca for adicionado ao mapa de variantes do componente de logomarca
-- **THEN** passar a usá-lo é uma alteração aditiva, sem exigir mudança de layout
-
 ### Requirement: Política de repetição das requisições de leitura
 O sistema SHALL repetir automaticamente as requisições de leitura que falharem por falha de rede,
 por ausência de resposta ou por erro do servidor (HTTP 5xx). As repetições usam intervalo
@@ -206,16 +195,30 @@ login.
 - **WHEN** a requisição de aquecimento falha
 - **THEN** nenhuma mensagem é exibida e o formulário de Login funciona normalmente
 
-### Requirement: Logomarca coerente com o nome configurado
+### Requirement: Logomarca legível em cada superfície
+O sistema SHALL exibir a logomarca com contraste adequado sobre a interface clara, diretamente sobre o fundo da tela, sem superfície escura de apoio.
+
+#### Scenario: Marca legível na barra superior
+- **WHEN** a barra superior é exibida
+- **THEN** a logomarca aparece legível sobre o fundo claro, sem cápsula escura
+
+#### Scenario: Ícone da aba
+- **WHEN** o sistema é aberto no navegador
+- **THEN** a aba exibe o símbolo da marca, reconhecível em 16 pixels
+
+### Requirement: Nome do produto na logomarca
 A logomarca exibida na barra superior e na tela de Login NÃO DEVE conter um nome de produto ou de
-cliente diferente do nome configurado. Enquanto não houver um ativo de logomarca com o nome
-vigente, o sistema SHALL exibir apenas o símbolo da marca, sem texto, acompanhado do nome
-composto em texto.
+cliente diferente do nome configurado. Quando o nome do produto configurado não for o desenhado na
+logomarca, o sistema SHALL exibir apenas o símbolo da marca, acompanhado do nome em texto.
 
-#### Scenario: Barra superior até a logomarca nova
-- **WHEN** um usuário logado vê a barra superior, com a identidade "SOLUTOS — ISETES" e sem ativo de logomarca com o nome "SOLUTOS"
-- **THEN** a barra exibe o símbolo da marca seguido do texto "SOLUTOS ISETES", e nenhuma imagem com o nome "SOLUTUS"
+#### Scenario: Barra superior
+- **WHEN** um usuário logado vê a barra superior, com a identidade "SOLUTOS — ISETES"
+- **THEN** a barra exibe a logomarca com o nome "SOLUTOS", seguida do texto "ISETES"
 
-#### Scenario: Tela de Login até a logomarca nova
+#### Scenario: Tela de Login
 - **WHEN** a tela de Login é aberta
-- **THEN** ela exibe o símbolo da marca e o título "SOLUTOS — ISETES", e nenhuma imagem com outro nome
+- **THEN** ela exibe a logomarca vertical com o nome "SOLUTOS" e, abaixo, o nome do cliente
+
+#### Scenario: Outro nome de produto
+- **WHEN** o nome do produto configurado não é "SOLUTOS"
+- **THEN** as telas exibem o símbolo e o nome configurado em texto

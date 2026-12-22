@@ -22,7 +22,7 @@ use_directory_urls: false
 theme:
   name: material
   logo: assets/logo.png
-  favicon: assets/logo.png
+  favicon: assets/favicon.png
   language: pt-BR
   palette:
     primary: indigo

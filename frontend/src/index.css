@@ -14,7 +14,6 @@
   --bg-btn-secondary: rgba(15, 23, 42, 0.04);
   --bg-btn-secondary-hover: rgba(15, 23, 42, 0.08);
   --bg-overlay: rgba(15, 23, 42, 0.45);
-  --bg-brand-capsule: #0f172a;
 
   --primary: #6366f1;
   --primary-hover: #4f46e5;
@@ -301,16 +300,7 @@ h1, h2, h3, h4, h5, h6 {
 .nav-brand span {
   font-weight: 300;
   color: var(--text-muted);
-}
-
-/* Cápsula escura contida para acomodar a logomarca néon (desenhada para fundo escuro) sobre a interface clara */
-.brand-logo-capsule {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-brand-capsule);
-  border-radius: 12px;
-  padding: 6px 14px;
+  -webkit-text-fill-color: currentColor;
 }
 
 .nav-links {

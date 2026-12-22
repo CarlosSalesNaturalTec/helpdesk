@@ -501,7 +501,7 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
       const headerStartY = doc.y;
       try {
         doc.image(LOGO_PRINT_PATH, doc.page.width / 2 - logoWidth / 2, headerStartY, { width: logoWidth });
-        doc.y = headerStartY + logoWidth * (204 / 240) + 10;
+        doc.y = headerStartY + logoWidth * (96 / 134) + 10;
       } catch (e) {
         // Ativo indisponível: segue apenas com o cabeçalho textual abaixo
         doc.y = headerStartY;
