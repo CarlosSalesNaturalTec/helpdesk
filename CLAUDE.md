@@ -198,9 +198,11 @@ Any number of attachments per ticket, one row each in `TicketAttachment` (`orige
 
 ### Notifications (in-app + email)
 
-`backend/src/services/notification.ts` writes an in-app `Notification` row and fires an email through `backend/src/services/email.ts` for each event: `ASSUMIDO`, `AGUARDANDO`, `RESOLVIDO`, `FECHADO_ADMIN`, `REABERTO`, `MENSAGEM_AGUARDANDO`, `REATRIBUICAO`, plus a notice to the newly assigned `TECNICO`; and `TRANSFERENCIA` (requester and previous Técnico in-app + email, destination team in-app only).
+`backend/src/services/notification.ts` writes an in-app `Notification` row and fires an email through `backend/src/services/email.ts` for each event: `ASSUMIDO`, `AGUARDANDO`, `RESOLVIDO`, `FECHADO_ADMIN`, `REABERTO`, `MENSAGEM_AGUARDANDO`, `REATRIBUICAO`, plus a notice to the newly assigned `TECNICO`; and `TRANSFERENCIA` (requester and previous Técnico in-app + email; destination team through the queue alert below).
 
-Both layers are **fail-soft by design** — errors are caught and logged, never propagated to the ticket operation. `EmailService.send` races SendGrid against a 3-second timeout and returns `false` on failure. When `SENDGRID_API_KEY` is unset the service runs in mock mode and logs the message instead of sending.
+**Queue alerts (MEL-12).** Opening a ticket (`NOVO_CHAMADO`) and receiving one by transfer go through `NotificationService.avisarFila()`: active Técnicos and Gestores of the ticket's *current* Unidade + Sector, minus whoever acted, in-app + email + WhatsApp. The ticket's `descricao` is never sent (may mention patients). `backend/src/services/whatsapp.ts` talks to Z-API: off unless `ZAPI_INSTANCE_ID`/`ZAPI_TOKEN`/`ZAPI_CLIENT_TOKEN` are all set; checks `/status` before each batch and sends nothing while disconnected, emailing the Admins at most once per 24 h (`WhatsAppSituacao`, single row). Sends are **awaited** with timeouts, not fire-and-forget, because Cloud Run throttles CPU after the response. Never log phones or the instance URL (it carries the token). `User.avisosWhatsApp` is each person's own opt-out (`GET|PATCH /api/notifications/preferencias`, toggled in the bell). `_ZAPI_HABILITADO` in `cloudbuild.yaml` must stay `'false'` until the three secrets exist, or the deploy fails. `backend/src/test-avisos-fila.ts` is the smoke script (fake Z-API server).
+
+All layers are **fail-soft by design** — errors are caught and logged, never propagated to the ticket operation. `EmailService.send` races SendGrid against a 3-second timeout and returns `false` on failure. When `SENDGRID_API_KEY` is unset the service runs in mock mode and logs the message instead of sending.
 
 In-app notifications are read through `/api/notifications`, `/api/notifications/unread-count`, `PATCH /api/notifications/:id/read` and `PATCH /api/notifications/read-all`; the UI surfaces them in `frontend/src/components/NotificationBell.tsx`.
 
@@ -227,7 +229,7 @@ Each resource domain has its own route module under `backend/src/routes/`, all r
 | `problem-types.ts` | `GET|POST /api/problem-types`, `PUT|DELETE /api/problem-types/:id` | Admin (writes) |
 | `dashboard.ts` | `GET /api/dashboard` | Técnico, Gestor, Diretor, Admin |
 | `reports.ts` | `POST /api/reports/pdf`, `GET /api/reports/metrics`, `GET /api/reports/causa-raiz` | Gestor, Diretor, Admin |
-| `notifications.ts` | `GET /api/notifications`, `GET /api/notifications/unread-count`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all` | authenticated |
+| `notifications.ts` | `GET /api/notifications`, `GET /api/notifications/unread-count`, `GET|PATCH /api/notifications/preferencias`, `PATCH /api/notifications/:id/read`, `PATCH /api/notifications/read-all` | authenticated |
 
 `GET /api/health` is defined inline in `index.ts` and is the Cloud Run health check.
 
@@ -259,7 +261,7 @@ Production runs entirely on GCP. `docs/Deploy_GCP.md` is the step-by-step guide;
 | Frontend | **Firebase Hosting** (`helpdesk-499614.web.app`) |
 | Attachments | **Cloud Storage** bucket (`_GCS_BUCKET_NAME`), public objects |
 | Container images | **Artifact Registry** (`helpdesk-repo`) |
-| Secrets | **Secret Manager** — `helpdesk-database-url`, `helpdesk-jwt-secret`, `helpdesk-sendgrid-api-key` |
+| Secrets | **Secret Manager** — `helpdesk-database-url`, `helpdesk-jwt-secret`, `helpdesk-sendgrid-api-key`, and optionally `helpdesk-zapi-{instance-id,token,client-token}` |
 | CI/CD | **Cloud Build** trigger on push to `main` |
 | Email | SendGrid (external SaaS) |
 
@@ -271,7 +273,7 @@ The Cloud Run service account needs `roles/storage.objectAdmin` on the attachmen
 
 ### Environment Variables
 
-See `.env.example` for the full documented list. Required: `DATABASE_URL`, `JWT_SECRET`. Optional/contextual: `SENDGRID_API_KEY`, `EMAIL_FROM`, `FRONTEND_URL`, `ALLOWED_ORIGIN`, `PORT`, `HOST`, `GCS_BUCKET_NAME` (required for attachments in production), `ANEXOS_DIR_LOCAL` (dev-only local attachment storage), `VITE_API_URL` (frontend build-time), `LETTERHEAD_PATH` (PDF letterhead), `APP_NAME`/`CLIENT_NAME` and their frontend build-time counterparts `VITE_APP_NAME`/`VITE_CLIENT_NAME` (see [Branding](#branding-configurable-app-name--client-name)).
+See `.env.example` for the full documented list. Required: `DATABASE_URL`, `JWT_SECRET`. Optional/contextual: `SENDGRID_API_KEY`, `EMAIL_FROM`, `FRONTEND_URL`, `ALLOWED_ORIGIN`, `PORT`, `HOST`, `GCS_BUCKET_NAME` (required for attachments in production), `ANEXOS_DIR_LOCAL` (dev-only local attachment storage), `VITE_API_URL` (frontend build-time), `LETTERHEAD_PATH` (PDF letterhead), `ZAPI_INSTANCE_ID`/`ZAPI_TOKEN`/`ZAPI_CLIENT_TOKEN` (WhatsApp alerts), `APP_NAME`/`CLIENT_NAME` and their frontend build-time counterparts `VITE_APP_NAME`/`VITE_CLIENT_NAME` (see [Branding](#branding-configurable-app-name--client-name)).
 
 The email variables are wired through the `_EMAIL_FROM` and `_FRONTEND_URL` substitutions in `cloudbuild.yaml`, and both names must stay in sync with `backend/src/services/email.ts` — it reads exactly `EMAIL_FROM` and `FRONTEND_URL`, silently falling back to `helpdesk@naturaltec.com.br` and `http://localhost:5173` when they are unset.
 
@@ -279,7 +281,7 @@ The email variables are wired through the `_EMAIL_FROM` and `_FRONTEND_URL` subs
 
 ## OpenSpec (Spec-Driven Development)
 
-This project uses **OpenSpec** for planning and tracking changes. The configuration is in `openspec/config.yaml`. Base specs live in `openspec/specs/` (auth, rbac, unit-management, user-management, sector-management, ticket-creation, ticket-query, ticket-workflow, ticket-assignment, ticket-management, ticket-attachments, ticket-messaging, satisfaction, dashboard, ticket-transfer, reports-metrics, reports-pdf, location-management, in-app-notifications, email-notifications, core-ui, deploy-gcp, deploy-guide-powershell, project-readme). Completed changes are archived under `openspec/changes/archive/`.
+This project uses **OpenSpec** for planning and tracking changes. The configuration is in `openspec/config.yaml`. Base specs live in `openspec/specs/` (auth, rbac, unit-management, user-management, sector-management, ticket-creation, ticket-query, ticket-workflow, ticket-assignment, ticket-management, ticket-attachments, ticket-messaging, satisfaction, whatsapp-notifications, dashboard, ticket-transfer, reports-metrics, reports-pdf, location-management, in-app-notifications, email-notifications, core-ui, deploy-gcp, deploy-guide-powershell, project-readme). Completed changes are archived under `openspec/changes/archive/`.
 
 OpenSpec CLI commands are available via `.claude/commands/opsx/` (slash commands) and `.claude/skills/openspec-*`. Key workflow:
 - `opsx:new` — create a new change proposal

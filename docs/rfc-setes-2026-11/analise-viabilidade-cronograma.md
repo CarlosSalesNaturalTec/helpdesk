@@ -326,6 +326,19 @@ cuidados:
 - prever um monitoramento simples da instância (status desconectado ⇒ alerta ao Admin);
 - a assinatura mensal da instância fica por conta do cliente.
 
+> **Como ficou na E7 (22/12/2026).** O WhatsApp está pronto, mas **desligado** até chegarem as
+> credenciais; o passo a passo para ligá-lo está em `docs/Deploy_GCP.md`, seção 16. O e-mail e o aviso
+> no sistema valem assim que a etapa for publicada. Pontos que as decisões do cliente não cobriam:
+>
+> - Um chamado que chega por **transferência** avisa a equipe de destino como um chamado novo.
+> - A **descrição** do chamado não vai no WhatsApp nem no e-mail da equipe: pode citar pacientes, e a
+>   Z-API é um terceiro.
+> - O envio **não** ficou "fire-and-forget": o Cloud Run corta a CPU depois da resposta, e o aviso se
+>   perderia. A abertura espera os envios em paralelo, no pior caso ~4,5 s (com a Z-API fora do ar).
+> - Com o número desconectado, nada é enviado nem represado, e o Admin recebe um e-mail por dia.
+>   A verificação ocorre quando há um chamado a avisar.
+> - O Diretor não recebe os avisos. **Vale pedir ao cliente que confira os celulares da equipe**.
+
 ### MEL-13: redesign da logo
 
 A proposta em `proposta-logomarca.md` foi aprovada (§3). O caminho visual combina as opções
@@ -383,8 +396,8 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 **Pontos ainda em aberto**
 
-- **MEL-12:** a conta Z-API e o número dedicado estão sendo criados pelo cliente. É o caminho
-  crítico da etapa E7; precisamos das credenciais (instância, token e Client-Token) para o
+- **MEL-12:** a conta Z-API e o número dedicado estão sendo criados pelo cliente. O código
+  está pronto (E7); para ligar, precisamos das credenciais (instância, token e Client-Token) para o
   Secret Manager.
 - **MEL-13:** definir quem cria a arte da logomarca.
 
@@ -394,11 +407,11 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 | Situação | Etapas | Dias estimados |
 |---|---|---|
-| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4, E5 | 21,5 |
-| 🔄 Implementada, aguardando merge | E6 | 6 |
-| ⏳ A implementar | E7, MEL-13 (aplicação) | 5 + arte |
+| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4, E5, E6 | 27,5 |
+| 🔄 Implementada, aguardando merge | E7 (WhatsApp desligado até as credenciais) | 4,5 |
+| ⏳ A implementar | MEL-13 (aplicação) | 0,5 + arte |
 
-Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência) → E6 (relatórios). O E8 foi
+Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência) → E6 (relatórios) → E7 (notificações). O E8 foi
 antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
 homologação das etapas seguintes.
 
@@ -413,8 +426,8 @@ E2 Anexos           ███████                                  MEL-0
 E3 Resolução             ███                                 MEL-03  [concluída]
 E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09  [concluída]
 E5 Transfer.                       ██████                    MEL-04  [concluída]
-E6 Relatórios                            ████████            MEL-10, MEL-11  [aguardando merge]
-E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
+E6 Relatórios                            ████████            MEL-10, MEL-11  [concluída]
+E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)  [aguardando merge]
 E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)  [concluída]
 MEL-13      ✔ proposta aprovada (B + D) → esboços → aplicação (fora da estimativa)
 Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒  (contínua, por etapa)
@@ -428,8 +441,8 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ✅ Concluída: PR #31, arquivada em 21/12/2026 |
 | E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ✅ Concluída: PR #32, arquivada em 22/12/2026 |
 | E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ✅ Concluída: PR #33, arquivada em 22/12/2026 |
-| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | 🔄 Implementada: PR #34 aguardando merge, arquivada em 22/12/2026 |
-| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ Próxima (o WhatsApp aguarda as credenciais Z-API; o e-mail de novo chamado não depende delas) |
+| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ✅ Concluída: PR #34, arquivada em 22/12/2026 |
+| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | 🔄 Implementada: PR #35 aguardando merge, arquivada em 22/12/2026. O WhatsApp é ligado quando chegarem as credenciais Z-API |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
 | — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | ⏳ Aguarda arte |
 

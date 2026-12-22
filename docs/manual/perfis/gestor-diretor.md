@@ -14,6 +14,10 @@ Os chamados que você abriu ficam em **Meus Chamados**, separados da fila de **C
 
 Abrir um chamado para outra área não dá acesso à fila dessa área. Você vê os chamados que abriu, mas não assume, não muda status nem classifica a urgência de chamados fora do seu escopo. Esses chamados também não entram no seu Dashboard nem nos seus relatórios.
 
+## Avisos de novo chamado
+
+O Gestor é avisado de cada chamado que entra na fila da sua área, no sino, por e-mail e, se ativado na instalação, por WhatsApp, que pode ser desligado no próprio sino. O Diretor não recebe esses avisos. Mantenha o **telefone** da equipe atualizado em **Usuários**: é para ele que o WhatsApp vai. Veja [Notificações](../funcionalidades/notificacoes.md#whatsapp).
+
 ## Classificar a urgência
 
 Chamados abertos por Solicitantes chegam **A classificar**. Na tela do chamado, use o seletor **Classificar urgência…** para definir o nível, ou **Alterar urgência…** para corrigir o que o Técnico definiu. O Gestor classifica chamados da sua área; o Diretor, de qualquer área da Unidade. O chamado não precisa estar atribuído, mas não pode estar **Fechado**. A mudança fica no histórico com autor, data e os valores anterior e novo.

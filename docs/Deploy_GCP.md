@@ -694,6 +694,7 @@ papel timbrado e a infraestrutura. Não há multi-tenancy: uma instalação aten
      (`LAYOUT_TIMBRADO`) foram medidas para o desenho do ISETES;
    - as de infraestrutura: `_REGION`, `_ARTIFACT_REGISTRY_REPO`, `_CLOUD_RUN_SERVICE`,
      `_CLOUD_SQL_INSTANCE`, `_VITE_API_URL`, `_GCS_BUCKET_NAME`, `_EMAIL_FROM` e `_FRONTEND_URL`.
+   - `_ZAPI_HABILITADO`: `'false'` até o novo cliente ter a própria instância da Z-API (seção 16).
 4. **No `.firebaserc` do fork**, troque o projeto `default` pelo projeto GCP do novo cliente.
 5. **Não altere `_APP_NAME`.** Ele continua `SOLUTOS`; a política vale também para os padrões do código
    (`backend/src/lib/branding.ts`, `frontend/src/config.ts`, `frontend/vite.config.ts`, `mkdocs.yml`),
@@ -706,6 +707,50 @@ baixado acompanha: `relatorio_solutos_{cliente}.pdf`.
 
 ---
 
+## 16. Ligar os avisos por WhatsApp (Z-API)
+
+Opcional. O sistema é publicado com o WhatsApp desligado (`_ZAPI_HABILITADO: 'false'`) e funciona sem
+ele: e-mail e notificações no sistema não dependem disso.
+
+**Antes:** uma instância ativa na Z-API, com um **número dedicado** conectado por QR Code. No painel da
+Z-API, anote o **ID da instância**, o **token da instância** e o **token de segurança da conta**
+(Client-Token), que precisa estar ativado.
+
+**1. Crie os três segredos e dê acesso ao Cloud Run:**
+
+```powershell
+$PROJECT_NUMBER = (gcloud projects describe <PROJECT_ID> --format='value(projectNumber)')
+$zapi = @{
+  "helpdesk-zapi-instance-id"  = "<ID_DA_INSTANCIA>"
+  "helpdesk-zapi-token"        = "<TOKEN_DA_INSTANCIA>"
+  "helpdesk-zapi-client-token" = "<CLIENT_TOKEN>"
+}
+foreach ($nome in $zapi.Keys) {
+  [System.IO.File]::WriteAllText("$env:TEMP\zapi.txt", $zapi[$nome])
+  gcloud secrets create $nome --data-file="$env:TEMP\zapi.txt"
+  Remove-Item "$env:TEMP\zapi.txt"
+  gcloud secrets add-iam-policy-binding $nome `
+    --member="serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" `
+    --role="roles/secretmanager.secretAccessor"
+}
+```
+
+**2. Só então** mude `_ZAPI_HABILITADO` para `'true'` no `cloudbuild.yaml` e publique. Na ordem inversa, o
+deploy falha: o Cloud Run recusa a referência a um segredo que não existe.
+
+**3. Confira:** abra um chamado de teste num Tipo de Ocorrência em que um Técnico tenha o seu celular no
+cadastro. Nos logs do Cloud Run, procure por `[WhatsAppService]`:
+
+| Log | Significado |
+| --- | --- |
+| `N de N aviso(s) aceito(s)` | A Z-API recebeu as mensagens |
+| `Não configurado` | Falta alguma das três variáveis |
+| `Desconectado` | Número desconectado, assinatura vencida ou credencial recusada. Os Administradores recebem um e-mail |
+
+Para desligar, volte `_ZAPI_HABILITADO` para `'false'`.
+
+---
+
 ## Referência: Variáveis de Ambiente no Cloud Run
 
 | Variável           | Origem          | Descrição                                      |
@@ -713,6 +758,7 @@ baixado acompanha: `relatorio_solutos_{cliente}.pdf`.
 | `DATABASE_URL`     | Secret Manager  | Connection string do PostgreSQL                |
 | `JWT_SECRET`       | Secret Manager  | Chave de assinatura JWT (min 32 chars)         |
 | `SENDGRID_API_KEY` | Secret Manager  | API key do SendGrid (opcional)                 |
+| `ZAPI_INSTANCE_ID`, `ZAPI_TOKEN`, `ZAPI_CLIENT_TOKEN` | Secret Manager | Credenciais da Z-API (opcionais; ver a seção 16) |
 | `NODE_ENV`         | Cloud Run env   | Sempre `production`                            |
 | `PORT`             | Cloud Run env   | Porta do servidor (sempre `3001`)              |
 | `HOST`             | Cloud Run env   | Endereço de bind (sempre `0.0.0.0`)            |

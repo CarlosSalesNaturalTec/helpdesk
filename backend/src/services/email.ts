@@ -42,6 +42,45 @@ export class EmailService {
     return `${frontendUrl}/chamados/${ticketId}`;
   }
 
+  // 0. NOVO_CHAMADO: chamado aberto ou transferido para a fila, avisa a equipe (MEL-12).
+  // Sem a descrição do chamado, que pode citar pacientes.
+  static async sendChamadoNaFila(toEmail: string, nome: string, ticketNumero: string, resumo: string, ticketId: number, origem?: string) {
+    const subject = origem
+      ? `Chamado #${ticketNumero} chegou à sua fila`
+      : `Novo chamado #${ticketNumero}`;
+    const abertura = origem
+      ? `O chamado #${ticketNumero} foi transferido de ${origem} para a sua equipe e aguarda atendimento.`
+      : `O chamado #${ticketNumero} foi aberto para a sua equipe e aguarda atendimento.`;
+    const body = `Olá, ${nome}.
+
+${abertura}
+
+${resumo}
+
+Acesse o chamado pelo link abaixo:
+${this.getTicketLink(ticketId)}
+
+Atenciosamente,
+${fullName}.`;
+    return this.send(toEmail, subject, body);
+  }
+
+  // Alerta ao Admin: a instância da Z-API não está enviando (MEL-12).
+  static async sendWhatsAppDesconectado(toEmail: string, nome: string) {
+    const subject = 'Avisos por WhatsApp interrompidos';
+    const body = `Olá, ${nome}.
+
+O número de WhatsApp dos avisos do sistema está desconectado, ou a Z-API recusou as credenciais. Os avisos de novo chamado por WhatsApp não estão sendo enviados. O e-mail e as notificações no sistema continuam funcionando.
+
+Para resolver, entre no painel da Z-API (https://app.z-api.io), confira se a assinatura está ativa e conecte o número de novo pelo QR Code. As mensagens voltam sozinhas a partir do próximo chamado.
+
+Enquanto a situação durar, este aviso é repetido no máximo uma vez por dia.
+
+Atenciosamente,
+${fullName}.`;
+    return this.send(toEmail, subject, body);
+  }
+
   // 1. ASSUMIDO: Técnico assume o chamado, notifica Solicitante
   static async sendAssumido(toEmail: string, solicitanteNome: string, ticketNumero: string | number, ticketTitulo: string, tecnicoNome: string, ticketId: number) {
     const subject = `Chamado #${ticketNumero} foi assumido`;
