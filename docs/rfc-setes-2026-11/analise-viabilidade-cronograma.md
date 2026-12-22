@@ -402,7 +402,7 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 - **MEL-12:** a conta Z-API e o número dedicado estão sendo criados pelo cliente. O código
   está pronto (E7); para ligar, precisamos das credenciais (instância, token e Client-Token) para o
   Secret Manager.
-- **MEL-13:** escolhido o esboço 3 (✓ de folhas). Falta só confirmar as cores, se o Instituto tiver os códigos oficiais.
+- **MEL-13:** concluído. O esboço 3 (✓ de folhas) foi aprovado e aplicado.
 
 ## 4. Cronograma (dias úteis, uma pessoa, uma change OpenSpec por etapa)
 
@@ -475,7 +475,6 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 |---|---|---|
 | MEL-12 | Número dedicado conectado e credenciais da Z-API (instância, token e Client-Token) | Criar os segredos, mudar `_ZAPI_HABILITADO` para `'true'` e fazer um envio real de teste (`docs/Deploy_GCP.md`, seção 16) |
 | MEL-11 | Timbrado original em alta resolução | Substituir `backend/src/assets/timbrado-isetes.jpg`; se o desenho mudar, rever as margens em `timbrado.ts` |
-| MEL-13 | Códigos oficiais das cores, se existirem | Ajustar os SVGs e os PNGs derivados |
 | MEL-10 e MEL-12 | Funções e celulares preenchidos no cadastro de usuários | Nada: os dados valem na hora |
 | Todas | Homologação das etapas entregues | Tratar os ajustes que surgirem |
 
