@@ -93,3 +93,14 @@ O e-mail SHALL informar que o chamado permanece Pendente e que a retomada do ate
 #### Scenario: Aviso preservado após a remoção da transição automática
 - **WHEN** o Solicitante responde em um chamado "Pendente" e o status não é alterado
 - **THEN** o Técnico ainda assim é avisado por e-mail, de modo que a resposta não passe desapercebida
+
+### Requirement: E-mail na transferência
+Ao transferir um chamado, o sistema SHALL enviar e-mail ao Solicitante, com o destino e o link do chamado, e ao Técnico anterior, quando não for ele quem transferiu, informando que o chamado saiu da sua responsabilidade, sem link. Uma falha no envio NÃO DEVE desfazer a transferência.
+
+#### Scenario: Solicitante recebe o destino
+- **WHEN** um Gestor transfere um chamado para "Manutenção" da "Unidade B"
+- **THEN** o Solicitante recebe um e-mail com o novo Tipo de Ocorrência e a nova Unidade
+
+#### Scenario: Técnico anterior é avisado
+- **WHEN** um Gestor transfere um chamado atribuído ao Técnico "João"
+- **THEN** "João" recebe um e-mail informando que o chamado foi transferido e não está mais sob sua responsabilidade

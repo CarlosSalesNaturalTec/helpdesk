@@ -14,7 +14,7 @@ import {
 import type { TicketStatusType, NivelUrgenciaType } from '@helpdesk/shared';
 import { getTickets } from '../api/tickets.js';
 import { useAuth } from '../context/AuthContext.js';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client.js';
 import { TicketCard } from '../components/TicketCard.js';
 import { UnitSelector } from '../components/UnitSelector.js';
@@ -29,6 +29,8 @@ export const Chamados: React.FC = () => {
   // A URL é a fonte de verdade dos filtros: link direto (cards do Dashboard), recarga e botão voltar.
   const [searchParams, setSearchParams] = useSearchParams();
   const limit = 20;
+  // Confirmação trazida pela tela de detalhe (transferência); some ao mudar qualquer filtro.
+  const aviso = (useLocation().state as { aviso?: string } | null)?.aviso;
 
   const search = searchParams.get('search') ?? '';
   const statusFilter = (searchParams.get('status') ?? '')
@@ -160,6 +162,10 @@ export const Chamados: React.FC = () => {
           </Link>
         )}
       </div>
+
+      {aviso && (
+        <div className="alert alert-success" role="status" style={{ marginBottom: '24px' }}>{aviso}</div>
+      )}
 
       {/* Painel de Filtros (Tarefa 12.1) */}
       <div className="glass-panel filter-bar" style={{ padding: '20px', marginBottom: '24px' }}>

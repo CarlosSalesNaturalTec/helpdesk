@@ -1,5 +1,5 @@
 import { JwtPayload } from './jwt.js';
-import { MANAGEABLE_ROLES, canManageRole, type RoleType } from '@helpdesk/shared';
+import { MANAGEABLE_ROLES, STATUS_NA_FILA, canManageRole, type RoleType } from '@helpdesk/shared';
 
 /**
  * Retorna true se o usuário tem permissão para interagir com a unidade alvo.
@@ -145,4 +145,19 @@ export function serviceAccessError(user: JwtPayload, ticket: TicketAccessTarget)
   if (!canViewTicket(user, ticket)) return 404;
   if (!inRoleScope(user, ticket)) return 403;
   return null;
+}
+
+/**
+ * Direito de transferir o chamado para outra área ou Unidade (MEL-04): Gestor, Diretor e Admin
+ * no seu escopo; o Técnico, o chamado que atende ou o que está na fila e ele poderia assumir —
+ * assim devolve um chamado aberto no lugar errado sem ter de assumi-lo. Não confere se o status
+ * é transferível (STATUS_TRANSFERIVEIS), que é outra recusa (422).
+ */
+export function podeTransferir(
+  user: JwtPayload,
+  ticket: TicketAccessTarget & { tecnicoId: number | null; status: string },
+): boolean {
+  if (!inRoleScope(user, ticket)) return false;
+  if (user.role !== 'TECNICO') return true;
+  return ticket.tecnicoId === user.id || (STATUS_NA_FILA as readonly string[]).includes(ticket.status);
 }

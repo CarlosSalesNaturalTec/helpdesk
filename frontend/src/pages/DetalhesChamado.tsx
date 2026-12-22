@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   getTicket,
@@ -28,6 +28,8 @@ import {
   urgenciaBadgeClass,
   validarHoraResolucao,
   formatarDataHora,
+  STATUS_TRANSFERIVEIS,
+  STATUS_NA_FILA,
 } from '@helpdesk/shared';
 import type { NivelUrgenciaType, UpdateTicketLocalInput } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
@@ -35,6 +37,7 @@ import { StarRating } from '../components/StarRating.js';
 import { apiClient } from '../api/client.js';
 import { SeletorAnexos } from '../components/SeletorAnexos.js';
 import { SeletorLocal, localParaEnvio, validarLocalEscolhido, type LocalEscolhido } from '../components/SeletorLocal.js';
+import { ModalTransferencia } from '../components/ModalTransferencia.js';
 import { SecaoAnexos } from '../components/SecaoAnexos.js';
 
 /** Data no formato do `<input type="datetime-local">`, na hora local do aparelho. */
@@ -56,9 +59,12 @@ export const DetalhesChamado: React.FC = () => {
   const id = parseInt(paramId || '0', 10);
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   // Modais
   const [showReassignModal, setShowReassignModal] = useState(false);
+  const [showTransferModal, setShowTransferModal] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
   const [showStatusModal, setShowStatusModal] = useState<'AGUARDANDO' | 'RESOLVIDO' | null>(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
   const [showAdminCloseModal, setShowAdminCloseModal] = useState(false);
@@ -344,6 +350,12 @@ export const DetalhesChamado: React.FC = () => {
 
   const canAssign = isStaff && inScope && (ticket.status === 'ABERTO' || ticket.status === 'REABERTO');
   const canReassign = (isAdmin || (isGestorOuDiretor && inScope)) && ticket.status !== 'FECHADO';
+  // Transferência (MEL-04), espelho de podeTransferir() do servidor: o Técnico, o chamado que
+  // atende ou o que está na fila; Gestor, Diretor e Admin, os do seu escopo.
+  const canTransfer =
+    inScope &&
+    STATUS_TRANSFERIVEIS.includes(ticket.status) &&
+    (user?.role !== 'TECNICO' || ticket.tecnicoId === user?.id || STATUS_NA_FILA.includes(ticket.status));
   const canChangeStatus = isStaff && inScope && ticket.tecnicoId === user?.id && ticket.status !== 'FECHADO';
   // Quem abriu fecha avaliando, qualquer que seja o papel; para ele, não há "fechar sem avaliação".
   const canClose = isAuthor && ticket.status === 'RESOLVIDO';
@@ -376,13 +388,17 @@ export const DetalhesChamado: React.FC = () => {
     (user?.role === 'TECNICO' ? ticket.tecnicoId === user?.id : isGestorOuDiretor || isAdmin) &&
     ['EM_ANDAMENTO', 'AGUARDANDO', 'RESOLVIDO'].includes(ticket.status);
 
+  // A abertura guarda só ids. Depois de uma transferência, os nomes atuais do chamado são os do
+  // destino: os originais estão no `de` da primeira.
+  const origemChamado = history?.find((h) => h.type === 'REATRIBUICAO' && h.content?.transferencia)?.content?.de;
+
   const renderHistoryContent = (item: any) => {
     const content = item.content as any;
     switch (item.type) {
       case 'ABERTURA':
         return (
           <div>
-            Abertura do chamado registrada com urgência <strong>{urgenciaLabel(content.urgencia)}</strong> e tipo <strong>{ticket.problemType?.nome}</strong> no tipo de ocorrência <strong>{ticket.sector?.nome}</strong>.
+            Abertura do chamado registrada com urgência <strong>{urgenciaLabel(content.urgencia)}</strong> e tipo <strong>{origemChamado?.problemTypeNome ?? ticket.problemType?.nome}</strong> no tipo de ocorrência <strong>{origemChamado?.sectorNome ?? ticket.sector?.nome}</strong>.
             <div style={{ marginTop: '8px', padding: '12px', background: 'var(--bg-surface-subtle)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--primary)' }}>
               {content.descricao}
             </div>
@@ -400,6 +416,25 @@ export const DetalhesChamado: React.FC = () => {
           </div>
         );
       case 'REATRIBUICAO':
+        if (content.transferencia) {
+          const mudouUnidade = content.de.unidadeId !== content.para.unidadeId;
+          const rotulo = (l: any) => (mudouUnidade ? `${l.sectorNome} (${l.unidadeNome})` : l.sectorNome);
+          return (
+            <div>
+              Chamado transferido por <strong>{content.transferidoPor}</strong>
+              {content.tecnicoAnterior && content.tecnicoAnterior !== content.transferidoPor && (
+                <>, antes com <strong>{content.tecnicoAnterior}</strong></>
+              )}.
+              <div style={{ marginTop: '8px', padding: '8px 12px', background: 'var(--hue-blue-bg)', borderRadius: '6px', fontSize: '13px', borderLeft: '3px solid var(--primary)', wordBreak: 'break-word' }}>
+                De <strong>{rotulo(content.de)}</strong> para <strong>{rotulo(content.para)}</strong>
+                <div style={{ marginTop: '4px' }}>Tipo de Problema: <strong>{content.para.problemTypeNome}</strong></div>
+                {content.observacao && (
+                  <div style={{ marginTop: '4px', whiteSpace: 'pre-wrap' }}>Observação: {content.observacao}</div>
+                )}
+              </div>
+            </div>
+          );
+        }
         return (
           <div>
             Chamado reatribuído para o técnico <strong>{content.tecnicoNome}</strong> por <strong>{content.atribuidoPor}</strong>.
@@ -516,6 +551,7 @@ export const DetalhesChamado: React.FC = () => {
   const getMarkerIcon = (type: string, content?: any) => {
     if (type === 'EDICAO' && content?.campo === 'urgencia') return '⚡';
     if (type === 'EDICAO' && content?.campo === 'anexos') return '📎';
+    if (type === 'REATRIBUICAO' && content?.transferencia) return '🔀';
     switch (type) {
       case 'ABERTURA': return '📥';
       case 'ATRIBUICAO':
@@ -537,6 +573,12 @@ export const DetalhesChamado: React.FC = () => {
           ← Voltar para Lista
         </Link>
       </div>
+
+      {aviso && (
+        <div className="alert alert-success" role="status" style={{ marginBottom: '24px' }}>
+          {aviso}
+        </div>
+      )}
 
       {actionError && (
         <div className="alert alert-danger" style={{ marginBottom: '24px' }}>
@@ -646,7 +688,7 @@ export const DetalhesChamado: React.FC = () => {
                 {editingLocal ? (
                   <div>
                     <SeletorLocal
-                      unidadeId={ticket.unidadeId}
+                      unidadeId={ticket.localUnidadeId ?? ticket.unidadeId}
                       valor={localDraft}
                       onChange={(v) => {
                         setLocalDraft(v);
@@ -709,6 +751,11 @@ export const DetalhesChamado: React.FC = () => {
                         ✎
                       </button>
                     )}
+                  </span>
+                )}
+                {ticket.local && ticket.localUnidade && (
+                  <span style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    Fica em: <strong>{ticket.localUnidade.nome}</strong>
                   </span>
                 )}
               </div>
@@ -865,7 +912,7 @@ export const DetalhesChamado: React.FC = () => {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {/* Se nenhuma ação for possível */}
-            {!canAssign && !canReassign && !canChangeStatus && !canClose && !canAdminClose && !canReopen && (
+            {!canAssign && !canReassign && !canTransfer && !canChangeStatus && !canClose && !canAdminClose && !canReopen && (
               <p style={{ color: 'var(--text-muted)', fontSize: '14px', textAlign: 'center', padding: '20px 0' }}>
                 Nenhuma ação disponível no momento para o seu cargo e o status atual do chamado.
               </p>
@@ -926,6 +973,20 @@ export const DetalhesChamado: React.FC = () => {
                 style={{ width: '100%' }}
               >
                 🔄 Reatribuir Chamado
+              </button>
+            )}
+
+            {/* 3b. Transferir para outra área ou Unidade (MEL-04) */}
+            {canTransfer && (
+              <button
+                className="btn btn-secondary"
+                onClick={() => {
+                  setAviso(null);
+                  setShowTransferModal(true);
+                }}
+                style={{ width: '100%' }}
+              >
+                🔀 Transferir Chamado
               </button>
             )}
 
@@ -1010,6 +1071,27 @@ export const DetalhesChamado: React.FC = () => {
             </form>
           </div>
         </div>
+      )}
+
+      {showTransferModal && (
+        <ModalTransferencia
+          ticket={ticket}
+          mantemAcesso={isAdmin || isAuthor}
+          onFechar={() => setShowTransferModal(false)}
+          onTransferido={(resultado) => {
+            setShowTransferModal(false);
+            queryClient.invalidateQueries({ queryKey: ['tickets'] });
+            if (resultado.visivel) {
+              setAviso(resultado.message);
+              invalidateQueries();
+              return;
+            }
+            // O chamado saiu do escopo: recarregá-lo daria 404 (design D9).
+            navigate('/chamados', { replace: true, state: { aviso: resultado.message } });
+            queryClient.removeQueries({ queryKey: ['ticket', id] });
+            queryClient.removeQueries({ queryKey: ['ticketHistory', id] });
+          }}
+        />
       )}
 
       {/* Modal Status (Pendente / Resolvido) */}

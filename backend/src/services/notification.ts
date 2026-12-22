@@ -294,4 +294,64 @@ export class NotificationService {
       console.error('[NotificationService] Error in notifyReassignment:', error);
     }
   }
+
+  // notifyTransferencia (MEL-04): Solicitante e Técnico anterior (visual + e-mail) e a equipe da
+  // fila de destino (só visual: o e-mail de chamado novo na fila é da E7). Quem transferiu não é
+  // avisado, e quem acumula papéis (ex.: Técnico anterior que é também o autor) recebe um só aviso.
+  static async notifyTransferencia(
+    ticketId: number,
+    dados: { autorId: number; tecnicoAnteriorId: number | null; origem: string; destino: string }
+  ) {
+    try {
+      const ticket = await this.getFullTicket(ticketId);
+      if (!ticket) return;
+
+      const { origem, destino } = dados;
+      const avisados = new Set<number>([dados.autorId]);
+      const numero = ticket.numero.toString();
+      const emails: Promise<unknown>[] = [];
+
+      if (!avisados.has(ticket.solicitanteId)) {
+        avisados.add(ticket.solicitanteId);
+        await this.create(ticket.solicitanteId, ticket.id, 'TRANSFERENCIA', `Chamado #${numero} foi transferido para ${destino}`);
+        emails.push(EmailService.sendTransferenciaSolicitante(
+          ticket.solicitante.email, ticket.solicitante.nome, numero, ticket.titulo, destino, ticket.id
+        ));
+      }
+
+      const equipe = await prisma.user.findMany({
+        where: {
+          ativo: true,
+          role: { in: ['TECNICO', 'GESTOR'] },
+          unidadeId: ticket.unidadeId,
+          sectorId: ticket.sectorId,
+        },
+        select: { id: true },
+      });
+
+      if (dados.tecnicoAnteriorId && !avisados.has(dados.tecnicoAnteriorId)) {
+        const anterior = await prisma.user.findUnique({ where: { id: dados.tecnicoAnteriorId } });
+        if (anterior?.ativo) {
+          avisados.add(anterior.id);
+          await this.create(anterior.id, ticket.id, 'TRANSFERENCIA', `Chamado #${numero} saiu da sua responsabilidade: foi transferido para ${destino}`);
+          emails.push(EmailService.sendTransferenciaTecnicoAnterior(
+            anterior.email, anterior.nome, numero, ticket.titulo, destino
+          ));
+        }
+      }
+
+      for (const { id } of equipe) {
+        if (avisados.has(id)) continue;
+        avisados.add(id);
+        await this.create(id, ticket.id, 'TRANSFERENCIA', `Chamado #${numero} chegou à sua fila, transferido de ${origem}`);
+      }
+
+      const resultados = await Promise.allSettled(emails);
+      for (const r of resultados) {
+        if (r.status === 'rejected') console.error('[NotificationService] Email error:', r.reason);
+      }
+    } catch (error) {
+      console.error('[NotificationService] Error in notifyTransferencia:', error);
+    }
+  }
 }

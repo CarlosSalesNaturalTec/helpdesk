@@ -20,8 +20,9 @@ model Unidade {
   nome     String   @unique
   criadoEm DateTime @default(now())
   users    User[]
-  tickets  Ticket[]
+  tickets  Ticket[] @relation("UnidadeDoChamado")
   locais   Local[]
+  ticketsComLocal Ticket[] @relation("UnidadeDoLocal")
 }
 
 /// Cadastro de Locais (MEL-08), mantido pela gestão de cada Unidade. O nome é único na Unidade
@@ -128,6 +129,10 @@ model Ticket {
   /// Vínculo com o cadastro. Nulo com `local` preenchido = informado como "Outro".
   localId       Int?
   localCadastro Local?          @relation(fields: [localId], references: [id], onDelete: SetNull)
+  /// Unidade onde fica o local, quando difere da do chamado (transferência, MEL-04). Nulo = a
+  /// mesma. Ler sempre por `unidadeDoLocal()`.
+  localUnidadeId Int?
+  localUnidade  Unidade?        @relation("UnidadeDoLocal", fields: [localUnidadeId], references: [id], onDelete: SetNull)
   /// Vazio = "A classificar": o Solicitante não escolhe a urgência; a equipe classifica depois.
   urgencia      NivelUrgencia?
   status        TicketStatus    @default(ABERTO)
@@ -144,7 +149,7 @@ model Ticket {
   tecnicoId     Int?
   tecnico       User?           @relation("Tecnico", fields: [tecnicoId], references: [id])
   unidadeId     Int
-  unidade       Unidade         @relation(fields: [unidadeId], references: [id])
+  unidade       Unidade         @relation("UnidadeDoChamado", fields: [unidadeId], references: [id])
   sectorId      Int
   sector        Sector          @relation(fields: [sectorId], references: [id])
   problemTypeId Int?

@@ -13,6 +13,10 @@ import {
   ticketQuerySchema,
   updateTicketLocalSchema,
   classificarUrgenciaSchema,
+  transferTicketSchema,
+  STATUS_TRANSFERIVEIS,
+  STATUS_NA_FILA,
+  MAX_TRANSFERENCIA_OBSERVACAO_LENGTH,
   URGENCIA_A_CLASSIFICAR,
   URGENCIA_A_CLASSIFICAR_LABEL,
   URGENCIA_LABELS,
@@ -57,6 +61,10 @@ export {
   ticketQuerySchema,
   updateTicketLocalSchema,
   classificarUrgenciaSchema,
+  transferTicketSchema,
+  STATUS_TRANSFERIVEIS,
+  STATUS_NA_FILA,
+  MAX_TRANSFERENCIA_OBSERVACAO_LENGTH,
   URGENCIA_A_CLASSIFICAR,
   URGENCIA_A_CLASSIFICAR_LABEL,
   URGENCIA_LABELS,
@@ -99,6 +107,7 @@ export type AssignTicketInput = z.infer<typeof assignTicketSchema>;
 export type SatisfactionInput = z.infer<typeof satisfactionSchema>;
 export type TicketQueryInput = z.infer<typeof ticketQuerySchema>;
 export type UpdateTicketLocalInput = z.infer<typeof updateTicketLocalSchema>;
+export type TransferTicketInput = z.infer<typeof transferTicketSchema>;
 export type TicketStatusType = z.infer<typeof TicketStatusEnum>;
 export type NivelUrgenciaType = z.infer<typeof NivelUrgenciaEnum>;
 export type HistoryTypeType = z.infer<typeof HistoryTypeEnum>;

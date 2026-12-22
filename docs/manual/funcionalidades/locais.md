@@ -37,6 +37,10 @@ Criar o local pelo botão **Novo Local** tem o mesmo efeito sobre os chamados co
 !!! tip "Texto com erro de digitação? Corrija o chamado"
     Se o "Outro" é um local que já existe, escrito de outro jeito ("Sala Medicação" para "Sala de Medicação"), não o inclua: abra o chamado, clique no lápis ao lado de **Local** e escolha o local certo na lista.
 
+## Chamados transferidos para outra Unidade
+
+A transferência muda quem atende, não o lugar do problema. O local continua pertencendo à Unidade onde fica o ambiente: a tela do chamado mostra **Fica em:** com o nome dela, e um "Outro" desse chamado aparece na lista da Unidade do local, não na de quem o atende.
+
 ## De onde vieram os primeiros locais
 
 Na implantação, o cadastro foi montado com os locais já registrados em chamados: um por Unidade e nome, na grafia mais usada, todos ativos. Vale revisar a lista e inativar o que não for um ambiente de verdade.

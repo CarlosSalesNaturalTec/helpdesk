@@ -7,6 +7,7 @@ import type {
   AssignTicketInput,
   SatisfactionInput,
   UpdateTicketLocalInput,
+  TransferTicketInput,
 } from '@helpdesk/shared';
 import type { URGENCIA_A_CLASSIFICAR, AnexoOrigem } from '@helpdesk/shared';
 import { dividirEmLotes } from '@helpdesk/shared';
@@ -31,6 +32,10 @@ export interface Ticket {
   local?: string | null;
   /** Vínculo com o cadastro de Locais; nulo quando informado como "Outro". */
   localId?: number | null;
+  /** Unidade onde fica o local, quando difere da do chamado (transferência); nula = a mesma. */
+  localUnidadeId?: number | null;
+  /** Só no detalhe. */
+  localUnidade?: { id: number; nome: string } | null;
   descricao: string;
   tipoProblema: string;
   /** Nula enquanto "A classificar". */
@@ -217,6 +222,23 @@ export const reassignTicket = async (id: number, data: AssignTicketInput) => {
   }>(`/api/tickets/${id}/reassign`, data);
   return response.data;
 };
+
+export interface TransferenciaResultado {
+  id: number;
+  numero: string;
+  status: string;
+  /** Falso quando quem transferiu deixou de ver o chamado. */
+  visivel: boolean;
+  message: string;
+}
+
+/** Transfere o chamado para a fila de outro Tipo de Ocorrência e/ou outra Unidade (MEL-04). */
+export const transferirChamado = async (id: number, data: TransferTicketInput) =>
+  (await apiClient.patch<TransferenciaResultado>(`/api/tickets/${id}/transfer`, data)).data;
+
+/** Combinações de Unidade e Tipo de Ocorrência que têm Técnico ou Gestor ativo. */
+export const getTransferDestinos = async (id: number) =>
+  (await apiClient.get<Array<{ unidadeId: number; sectorId: number }>>(`/api/tickets/${id}/transfer-destinos`)).data;
 
 export const updateTicketStatus = async (id: number, data: TicketStatusInput) => {
   const response = await apiClient.patch<{
