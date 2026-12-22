@@ -37,6 +37,24 @@ O Administrador pode filtrar por Unidade e por Tipo de Ocorrência. O Diretor v�
 
 Um chamado **transferido** conta inteiro para a Unidade e o Tipo de Ocorrência em que está agora, inclusive o tempo anterior à transferência: ele sai dos números da origem.
 
+## Causa-raiz
+
+Abaixo do gráfico, a seção **Causa-raiz** mostra de onde e de quem vêm os chamados. Ela usa os mesmos filtros da tela e o mesmo escopo de cada perfil, e existe para orientar ações sobre o que se repete: um equipamento a trocar, um local a reformar, uma equipe a treinar.
+
+- **Locais com mais chamados** — os 10 primeiros. Um local informado como "Outro" aparece como **não cadastrado**; se ele se repete, vale [incluí-lo no cadastro](locais.md). Quando o local fica em outra Unidade, o nome dela aparece abaixo.
+- **Solicitantes** — as 10 pessoas que mais abriram chamados, com a função de cada uma.
+- **Funções** — as funções que mais abriram chamados e quantas pessoas há por trás do número. Muitas pessoas indicam um problema da função; uma só, um caso individual.
+- **Local × Tipo de Problema** — quantos chamados de cada tipo cada local teve. Quanto mais escura a célula, mais chamados. São exibidos até 10 locais e 8 tipos; os demais tipos somam-se em **Outros tipos**, coluna que não recebe cor.
+
+O percentual ao lado de cada número é sobre o total de chamados do período. Os chamados sem local registrado, ou de pessoas sem função no cadastro, não entram no ranking correspondente, e a tela informa quantos são.
+
+!!! note "O que vale para o agrupamento"
+    - A função considerada é a **atual** do cadastro, e não a da época do chamado. Funções escritas de formas diferentes ("Enf." e "Enfermeiro") contam separadas: corrija no cadastro de usuários.
+    - Um local renomeado conta com o nome atual, inclusive nos chamados antigos.
+    - Um chamado transferido conta na Unidade em que está, mas na linha do local onde o problema fica.
+
+A causa-raiz aparece só na tela; o PDF não a inclui.
+
 ## Exportação em PDF
 
 O botão **Gerar PDF** monta um documento com os filtros aplicados na tela (período, Unidade e Tipo de Ocorrência). Enquanto o documento é gerado, o botão mostra "Gerando PDF..." e fica desabilitado; ao final, o download começa automaticamente, com o arquivo `relatorio_solutos_isetes.pdf`.
@@ -44,11 +62,13 @@ O botão **Gerar PDF** monta um documento com os filtros aplicados na tela (per�
 !!! note "Nome do arquivo"
     Desde que o sistema passou a se identificar como **SOLUTOS — ISETES**, o PDF baixado se chama `relatorio_solutos_isetes.pdf` (antes, `relatorio_isetes.pdf`). Se a sua equipe arquiva os relatórios por nome de arquivo ou tem alguma automação que procura o nome antigo, ajuste-a.
 
+O documento sai no **papel timbrado do Instituto**, em todas as páginas, sem a logo do sistema. (Numa instalação sem timbrado configurado, o cabeçalho traz a logo do sistema.)
+
 O PDF contém:
 
 - **Cabeçalho** com o período, o nome da Unidade (ou "Todas") e o Tipo de Ocorrência (ou "Todos") considerados.
 - **Cartões de métricas** — total, taxa de fechamento, TMA e satisfação média.
-- **Gráfico** da dimensão selecionada, exatamente como aparece na tela.
+- **Gráfico** da dimensão selecionada, como aparece na tela, reduzido se preciso para caber na página.
 - **Lista de chamados** do escopo filtrado, com número, local, tipo de problema, status, urgência ("A classificar" quando ainda não definida), solicitante, técnico e data de abertura. Chamados ainda sem técnico mostram "—" na coluna de técnico, e chamados sem local registrado mostram "—" na coluna de local.
 - Em todas as páginas, o nome de quem gerou o documento, a data/hora e a numeração de páginas.
 

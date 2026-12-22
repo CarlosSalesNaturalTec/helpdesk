@@ -17,6 +17,10 @@ Este documento cobre apenas a visão de alto nível do pipeline e como este manu
 4. **`build-docs`** — build deste manual com MkDocs, para dentro de `frontend/dist/manual/`.
 5. **`deploy-frontend`** — `firebase deploy --only hosting` publica `frontend/dist/` (aplicação **e** manual) no Firebase Hosting.
 
+## Papel timbrado do PDF
+
+O timbrado dos relatórios é configuração de deploy: a substituição `_LETTERHEAD_PATH` do `cloudbuild.yaml` indica um arquivo de imagem (JPG ou PNG, página A4 inteira) em `backend/src/assets/`. Para trocar por uma versão em melhor resolução, substitua o arquivo e publique. Vazia, o PDF usa o layout com a logo do sistema. Se o arquivo não puder ser lido, o relatório sai sem timbrado e o erro fica no log do Cloud Run.
+
 ## Publicação do manual
 
 O manual é publicado **junto com a aplicação**, sem site ou pipeline separados:

@@ -24,6 +24,10 @@ substitutions:
   _APP_NAME: SOLUTOS
   # Nome do cliente. Vazio é suportado (exibe só o produto, sem travessão).
   _CLIENT_NAME: ISETES
+  # Papel timbrado do PDF de relatórios: arquivo em backend/src/assets/. É do
+  # CLIENTE — em um fork, troque pelo timbrado dele ou deixe vazio ('') para o
+  # layout com a logo do sistema.
+  _LETTERHEAD_PATH: timbrado-isetes.jpg
   # URL base do frontend publicado no Firebase Hosting, usada para montar os
   # links dos e-mails (${FRONTEND_URL}/chamados/{id}) e como ALLOWED_ORIGIN do
   # CORS no Cloud Run — as duas vêm desta mesma substituição para não divergir.
@@ -82,7 +86,7 @@ steps:
           --port=3001 \
           --set-env-vars="NODE_ENV=production,HOST=0.0.0.0,GCS_BUCKET_NAME=${_GCS_BUCKET_NAME}" \
           --set-env-vars="EMAIL_FROM=${_EMAIL_FROM},FRONTEND_URL=${_FRONTEND_URL}" \
-          --set-env-vars="^@^APP_NAME=${_APP_NAME}@CLIENT_NAME=${_CLIENT_NAME}" \
+          --set-env-vars="^@^APP_NAME=${_APP_NAME}@CLIENT_NAME=${_CLIENT_NAME}@LETTERHEAD_PATH=${_LETTERHEAD_PATH}" \
           --set-env-vars="ALLOWED_ORIGIN=${_FRONTEND_URL}" \
           --set-secrets=DATABASE_URL=helpdesk-database-url:latest \
           --set-secrets=JWT_SECRET=helpdesk-jwt-secret:latest \

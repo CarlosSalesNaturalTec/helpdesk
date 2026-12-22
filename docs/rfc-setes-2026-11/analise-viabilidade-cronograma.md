@@ -267,6 +267,14 @@ Três visões novas, reaproveitando `resolveReportScope()` (escopo único entre 
 Depende do MEL-07 e do MEL-08 para ter dados limpos, por isso entra depois deles. Decisão do
 cliente (§3): **só na tela** nesta leva; o PDF fica para uma segunda etapa.
 
+> **Como ficou na E6 (22/12/2026).** Pontos que as decisões do cliente não cobriam:
+>
+> - Cada ranking traz os 10 primeiros; a matriz, até 10 locais × 8 tipos, com o resto em "Outros tipos".
+> - Locais de mesmo nome em Unidades diferentes contam separados. Os informados como "Outro" entram no
+>   ranking, marcados como "não cadastrado".
+> - A função considerada é a atual do cadastro. Quem não tem função preenchida fica fora do ranking de
+>   funções, e a tela informa quantos chamados são. **Vale pedir ao cliente que preencha as funções**.
+
 ### MEL-11: papel timbrado no PDF
 
 Viabilidade confirmada. O timbrado do relatório do cliente é **uma única imagem de página inteira**
@@ -290,6 +298,10 @@ arquivo depois não exige mudar código.
 Decisão do cliente sobre a logomarca (§3, item 4.4): **o PDF leva só o timbrado do Instituto**.
 Hoje o cabeçalho do relatório desenha a logo do sistema (`LOGO_PRINT_PATH` em `reports.ts`); com
 o timbrado configurado, essa logo sai.
+
+> **Como ficou na E6 (22/12/2026).** Entrou o plano B: `backend/src/assets/timbrado-isetes.jpg` é a
+> imagem deste diretório. Quando o original chegar, basta substituir esse arquivo e publicar; se o
+> desenho mudar, rever as margens em `backend/src/lib/timbrado.ts`.
 
 ### MEL-12: notificações externas (e-mail, WhatsApp via Z-API, SMS)
 
@@ -382,11 +394,11 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 | Situação | Etapas | Dias estimados |
 |---|---|---|
-| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4 | 18 |
-| 🔄 Implementada, aguardando merge | E5 | 3,5 |
-| ⏳ A implementar | E6, E7, MEL-13 (aplicação) | 11 + arte |
+| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4, E5 | 21,5 |
+| 🔄 Implementada, aguardando merge | E6 | 6 |
+| ⏳ A implementar | E7, MEL-13 (aplicação) | 5 + arte |
 
-Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência). O E8 foi
+Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência) → E6 (relatórios). O E8 foi
 antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
 homologação das etapas seguintes.
 
@@ -400,8 +412,8 @@ E1 Abertura   ████████                                       MEL
 E2 Anexos           ███████                                  MEL-02, MEL-05  [concluída]
 E3 Resolução             ███                                 MEL-03  [concluída]
 E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09  [concluída]
-E5 Transfer.                       ██████                    MEL-04  [aguardando merge]
-E6 Relatórios                            ████████            MEL-10, MEL-11
+E5 Transfer.                       ██████                    MEL-04  [concluída]
+E6 Relatórios                            ████████            MEL-10, MEL-11  [aguardando merge]
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
 E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)  [concluída]
 MEL-13      ✔ proposta aprovada (B + D) → esboços → aplicação (fora da estimativa)
@@ -415,9 +427,9 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | ✅ Concluída: PR #30, arquivada em 21/12/2026 |
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ✅ Concluída: PR #31, arquivada em 21/12/2026 |
 | E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ✅ Concluída: PR #32, arquivada em 22/12/2026 |
-| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | 🔄 Implementada: PR #33 aguardando merge, arquivada em 22/12/2026 |
-| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ Próxima (dependência E4 atendida) |
-| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ A implementar (aguarda credenciais Z-API) |
+| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ✅ Concluída: PR #33, arquivada em 22/12/2026 |
+| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | 🔄 Implementada: aguardando PR e merge, arquivada em 22/12/2026 |
+| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ Próxima (o WhatsApp aguarda as credenciais Z-API; o e-mail de novo chamado não depende delas) |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
 | — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | ⏳ Aguarda arte |
 
