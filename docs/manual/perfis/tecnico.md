@@ -6,7 +6,7 @@ O Técnico atende os chamados de suporte. O que um Técnico enxerga é **duplame
 
 Em **Chamados**, a lista mostra os chamados dentro do seu escopo, com filtros por status (um ou mais), urgência e Tipo de Ocorrência — veja [Listagem e filtros de chamados](../funcionalidades/listagem-chamados.md). O **Dashboard** resume os chamados abertos, em andamento, resolvidos e os críticos ainda não fechados, além de uma tendência de 30 dias; clicar em um cartão abre a listagem com esses chamados.
 
-O **Local** informado pelo Solicitante aparece em coluna própria na listagem, nos cards e na tela do chamado — não é preciso ler a descrição inteira para saber aonde ir. Chamados abertos antes da existência desse campo exibem um traço.
+O **Local** informado pelo Solicitante aparece em coluna própria na listagem, nos cards e na tela do chamado — não é preciso ler a descrição inteira para saber aonde ir. Chamados abertos antes da existência desse campo exibem um traço. A etiqueta **não cadastrado**, na tela do chamado, indica um local descrito como "Outro", fora da lista da Unidade. Junto ao nome do Solicitante aparece a **função** dele (Enfermeiro, Médico…), quando informada no cadastro.
 
 ## Abrir chamados e "Meus Chamados"
 
@@ -52,7 +52,7 @@ Para marcar como **Resolvido**, descreva a solução aplicada (mínimo de 10 car
 
 ## Corrigir o local do chamado
 
-Chegou ao lugar indicado e o problema não é ali? Você, como Técnico **atribuído** ao chamado, pode corrigir o local: na tela do chamado, clique no lápis ao lado de **Local**, informe o lugar certo e salve. É a informação mais útil que você traz do campo — corrigi-la evita que outra pessoa repita o deslocamento errado.
+Chegou ao lugar indicado e o problema não é ali? Você, como Técnico **atribuído** ao chamado, pode corrigir o local: na tela do chamado, clique no lápis ao lado de **Local**, escolha o lugar certo na lista (ou **Outro**, descrevendo-o) e salve. É a informação mais útil que você traz do campo — corrigi-la evita que outra pessoa repita o deslocamento errado.
 
 O título do chamado é recomposto com o novo local e a correção entra no histórico, com seu nome, a data e o local anterior. Como a correção partiu de você, nenhuma notificação é enviada a você mesmo.
 

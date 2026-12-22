@@ -198,7 +198,7 @@ async function runTests() {
       url: '/api/usuarios',
       headers: dirAHeaders,
     });
-    const usersList = JSON.parse(listUsersDirA.body);
+    const usersList = JSON.parse(listUsersDirA.body).itens;
     const seesUserB = usersList.some((u: any) => u.id === userB.id);
     console.log(`   [Assert] Diretor da Unidade A não lista usuários da Unidade B: ${!seesUserB ? 'Passou ✓' : 'FALHOU ✗'}`);
 
@@ -363,7 +363,7 @@ async function runTests() {
       url: '/api/usuarios',
       headers: gestorHeaders,
     });
-    const gestorList = JSON.parse(listUsersGestor.body);
+    const gestorList = JSON.parse(listUsersGestor.body).itens;
     const veTecnicoOutraArea = gestorList.some((u: any) => u.id === tecnicoManutencao.id);
     const veDiretor = gestorList.some((u: any) => u.id === diretorA.id);
     const veASiMesmo = gestorList.some((u: any) => u.id === gestorTec.id);
@@ -377,7 +377,7 @@ async function runTests() {
       url: '/api/usuarios',
       headers: dirAHeaders,
     });
-    const diretorList = JSON.parse(listUsersDirA2.body);
+    const diretorList = JSON.parse(listUsersDirA2.body).itens;
     const veAdmin = diretorList.some((u: any) => u.id === admin.id);
     console.log(`   [Assert] Listagem do Diretor não traz Administradores: ${!veAdmin ? 'Passou ✓' : 'FALHOU ✗'}`);
 

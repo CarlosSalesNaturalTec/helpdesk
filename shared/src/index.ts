@@ -108,3 +108,10 @@ export type ClassificarUrgenciaInput = z.infer<typeof classificarUrgenciaSchema>
 
 // Anexos (E2): tipos, limites e lotes, fonte única para backend e frontend.
 export * from './schemas/anexo.js';
+
+// Cadastro de Locais (MEL-08).
+export * from './schemas/local.js';
+
+// Listagem de usuários e cargo (MEL-07, MEL-09).
+export { usuarioQuerySchema, SituacaoUsuarioEnum, CARGO_MAX_LENGTH } from './schemas/user.js';
+export type { SituacaoUsuario } from './schemas/user.js';

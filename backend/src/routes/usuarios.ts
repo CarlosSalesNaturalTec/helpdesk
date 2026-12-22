@@ -3,7 +3,20 @@ import * as bcrypt from 'bcryptjs';
 import { prisma } from '../lib/prisma.js';
 import { authRequired, requirePasswordChange, requireRole } from '../middleware/auth.js';
 import { canManageUser, manageableUsersWhere } from '../lib/rbac.js';
-import { userSchema } from '@helpdesk/shared';
+import { grafiasDoCargo, listarCargos, resolveCargo } from '../lib/cargo.js';
+import { Prisma } from '@prisma/client';
+import { userSchema, usuarioQuerySchema } from '@helpdesk/shared';
+
+/** Busca composta só de dígitos e da pontuação do CPF ("123.456", "12345678900"). */
+const BUSCA_CPF = /^[\d.\-\s]*\d[\d.\-\s]*$/;
+
+/** Usuários cujo CPF contém os dígitos, qualquer que seja a pontuação gravada. */
+async function idsPorCpf(busca: string): Promise<number[]> {
+  const digitos = busca.replace(/\D/g, '');
+  const linhas = await prisma.$queryRaw<Array<{ id: number }>>`
+    SELECT "id" FROM "User" WHERE strpos(regexp_replace("cpf", '\\D', '', 'g'), ${digitos}) > 0`;
+  return linhas.map((l) => l.id);
+}
 
 export async function usuarioRoutes(fastify: FastifyInstance) {
   // GET /api/usuarios
@@ -12,26 +25,65 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
     { preHandler: [authRequired, requirePasswordChange, requireRole(['ADMIN', 'DIRETOR', 'GESTOR'])] },
     async (request: FastifyRequest, reply: FastifyReply) => {
       const user = request.user!;
+      const query = usuarioQuerySchema.safeParse(request.query);
+      if (!query.success) {
+        return reply.status(400).send({ error: query.error.format() });
+      }
+      const { busca, sectorId, cargo, role, situacao, unidadeId, pagina, porPagina } = query.data;
+      const agora = new Date();
+
+      // Busca e filtros entram com AND sobre o escopo: nenhum deles o amplia (E4, D8).
+      const filtros: Prisma.UserWhereInput[] = [];
+      if (busca) {
+        const termos: Prisma.UserWhereInput[] = [
+          { nome: { contains: busca, mode: 'insensitive' } },
+          { email: { contains: busca, mode: 'insensitive' } },
+        ];
+        if (BUSCA_CPF.test(busca)) termos.push({ id: { in: await idsPorCpf(busca) } });
+        filtros.push({ OR: termos });
+      }
+      if (sectorId) filtros.push({ sectorId });
+      if (cargo) filtros.push({ cargo: { in: await grafiasDoCargo(cargo) } });
+      if (role) filtros.push({ role });
+      if (situacao === 'ATIVO') filtros.push({ ativo: true });
+      if (situacao === 'INATIVO') filtros.push({ ativo: false });
+      if (situacao === 'BLOQUEADO') filtros.push({ lockedUntil: { gt: agora } });
+      if (unidadeId && user.role === 'ADMIN') filtros.push({ unidadeId });
 
       // A listagem devolve os usuários gerenciáveis segundo a matriz de papéis,
       // mais o próprio usuário logado — que aparece marcado "Você" na interface
       // e pode editar os próprios dados pessoais (design D4).
-      const users = await prisma.user.findMany({
-        where: { OR: [manageableUsersWhere(user), { id: user.id }] },
-        include: { unidade: true, sector: true },
-        orderBy: { nome: 'asc' },
-      });
+      const where: Prisma.UserWhereInput = {
+        AND: [{ OR: [manageableUsersWhere(user), { id: user.id }] }, ...filtros],
+      };
+      const [total, users] = await prisma.$transaction([
+        prisma.user.count({ where }),
+        prisma.user.findMany({
+          where,
+          include: { unidade: true, sector: true },
+          // O id desempata homônimos: sem ele, a paginação poderia repetir ou pular alguém.
+          orderBy: [{ nome: 'asc' }, { id: 'asc' }],
+          skip: (pagina - 1) * porPagina,
+          take: porPagina,
+        }),
+      ]);
 
       // Omitir hash de senha no retorno por segurança. `bloqueado` é derivado no servidor
       // para a interface não depender do relógio do navegador.
-      const agora = new Date();
-      const result = users.map((u) => {
+      const itens = users.map((u) => {
         const { senhaHash, ...userWithoutPassword } = u;
         return { ...userWithoutPassword, bloqueado: u.lockedUntil !== null && u.lockedUntil > agora };
       });
 
-      return reply.send(result);
+      return reply.send({ itens, total, pagina, porPagina });
     },
+  );
+
+  // GET /api/usuarios/cargos — sugestões do campo "Função / Cargo" e do filtro
+  fastify.get(
+    '/api/usuarios/cargos',
+    { preHandler: [authRequired, requirePasswordChange, requireRole(['ADMIN', 'DIRETOR', 'GESTOR'])] },
+    async (_request: FastifyRequest, reply: FastifyReply) => reply.send(await listarCargos()),
   );
 
   // POST /api/usuarios
@@ -45,7 +97,7 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: parseResult.error.format() });
       }
 
-      const { nome, cpf, telefone, email, role, unidadeId: reqUnidadeId, sectorId, senha } = parseResult.data;
+      const { nome, cpf, telefone, email, role, unidadeId: reqUnidadeId, sectorId, cargo, senha } = parseResult.data;
 
       // Se Diretor/Gestor, força a unidade do usuário logado
       const targetUnidadeId = user.role === 'ADMIN' ? reqUnidadeId : user.unidadeId;
@@ -93,6 +145,7 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
           role,
           unidadeId: targetUnidadeId,
           sectorId,
+          cargo: await resolveCargo(cargo ?? null),
           senhaHash: hash,
           ativo: true,
           passwordResetRequired: true, // Força alteração no primeiro login
@@ -120,7 +173,7 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
         return reply.status(400).send({ error: parseResult.error.format() });
       }
 
-      const { nome, cpf, telefone, email, role, unidadeId: reqUnidadeId, sectorId, senha } = parseResult.data;
+      const { nome, cpf, telefone, email, role, unidadeId: reqUnidadeId, sectorId, cargo, senha } = parseResult.data;
 
       // Buscar usuário alvo
       const targetUser = await prisma.user.findUnique({
@@ -143,6 +196,10 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
           return reply
             .status(403)
             .send({ error: 'Você não pode alterar o seu próprio papel, Unidade ou Tipo de Ocorrência' });
+        }
+        // O cargo é de quem gerencia o usuário, não do próprio (E4, D7).
+        if (cargo !== undefined && (cargo || null) !== targetUser.cargo) {
+          return reply.status(403).send({ error: 'Você não pode alterar a sua própria função' });
         }
       } else if (!canManageUser(user, targetUser)) {
         // Alvo atual fora do escopo, por papel, Unidade ou área → 404, para não
@@ -196,6 +253,11 @@ export async function usuarioRoutes(fastify: FastifyInstance) {
         unidadeId: finalUnidadeId,
         sectorId,
       };
+
+      // Ausente = não altera (uma aba com o frontend antigo não apaga o cargo).
+      if (!isSelfEdit && cargo !== undefined) {
+        updateData.cargo = await resolveCargo(cargo, id);
+      }
 
       // Se forneceu nova senha, atualiza e marca para resetar
       if (senha) {

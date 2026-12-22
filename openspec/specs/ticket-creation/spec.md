@@ -101,47 +101,26 @@ envio do chamado desabilitada, informando o motivo.
 - **WHEN** a primeira requisição de um conjunto de referência falha por indisponibilidade momentânea do servidor e uma repetição subsequente tem sucesso
 - **THEN** a lista é preenchida normalmente e nenhuma mensagem de falha chega a ser exibida ao Solicitante
 
-### Requirement: Local do problema com sugestões da própria Unidade
-O sistema SHALL apresentar, no campo "Onde está o problema?", as localidades já registradas em chamados da Unidade do Solicitante, sem repetição, e SHALL permitir informar uma localidade que ainda não conste da lista.
-
-O sistema SHALL expor essas localidades através de `GET /api/tickets/locais`, restrito ao escopo de visão do usuário: Solicitante, Técnico, Gestor e Diretor recebem apenas as localidades da própria Unidade; o Administrador recebe as de todas as Unidades e PODE estreitar o resultado informando `unidadeId`. Localidades de uma Unidade NÃO DEVEM ser apresentadas a usuários de outra Unidade.
-
-#### Scenario: Sugestões apresentadas ao abrir o formulário
-- **WHEN** um Solicitante cuja Unidade já possui chamados nos locais "Recepção" e "Sala de Medicação" acessa o formulário de abertura
-- **THEN** o campo de local oferece "Recepção" e "Sala de Medicação" como sugestões, cada uma uma única vez
-
-#### Scenario: Local novo é aceito
-- **WHEN** o Solicitante digita uma localidade que não consta das sugestões e conclui a abertura
-- **THEN** o chamado é criado com essa localidade, que passa a constar das sugestões da Unidade nas próximas aberturas
-
-#### Scenario: Locais de outra Unidade não são sugeridos
-- **WHEN** um Solicitante da "Unidade Central" abre o formulário e a "Unidade Secundária" possui chamados no local "Almoxarifado"
-- **THEN** "Almoxarifado" não é oferecido como sugestão
-
-#### Scenario: Base sem histórico de locais
-- **WHEN** nenhum chamado da Unidade possui local registrado
-- **THEN** o campo é apresentado sem sugestões, permanece editável e orienta o formato esperado pelo texto de exemplo
-
-#### Scenario: Administrador consulta as localidades
-- **WHEN** o Administrador requisita `GET /api/tickets/locais` sem informar `unidadeId`
-- **THEN** o sistema devolve as localidades distintas de todas as Unidades
-
 ### Requirement: Normalização do local na gravação
-O sistema SHALL normalizar a localidade informada antes de gravá-la: aparar espaços nas extremidades e colapsar espaços internos repetidos. Quando a localidade normalizada coincidir, ignorando diferenças entre maiúsculas e minúsculas, com uma localidade já registrada na mesma Unidade, o sistema SHALL gravar a grafia já existente, de modo que a lista de sugestões não acumule variações quase idênticas.
+O sistema SHALL aparar e colapsar os espaços da localidade descrita como "Outro". Se ela coincidir, sem diferença de caixa, com um local **ativo do cadastro** da Unidade, o sistema SHALL vincular o chamado a esse local, com a grafia do cadastro. Um local indicado do cadastro SHALL ser ativo e da Unidade do chamado.
 
-A normalização SHALL ocorrer no servidor, valendo igualmente para requisições vindas da interface web e de qualquer outro canal.
+Isso SHALL ocorrer no servidor, para qualquer canal.
 
 #### Scenario: Diferença de caixa reaproveita a grafia existente
-- **WHEN** a Unidade já possui o local "Recepção" e um Solicitante informa "recepção"
-- **THEN** o chamado é gravado com o local "Recepção" e a lista de sugestões continua apresentando uma única entrada
+- **WHEN** o cadastro da Unidade possui o local "Recepção" e um Solicitante descreve "recepção" como "Outro"
+- **THEN** o chamado é vinculado ao local "Recepção" e gravado com essa grafia
 
 #### Scenario: Espaços excedentes são removidos
-- **WHEN** o Solicitante informa "  Sala   de Medicação  "
+- **WHEN** o Solicitante descreve como "Outro" o texto "  Sala   de Medicação  "
 - **THEN** o local gravado é "Sala de Medicação"
 
 #### Scenario: Normalização vale para outros canais
-- **WHEN** uma requisição chega diretamente a `POST /api/tickets` com local contendo espaços excedentes ou caixa divergente de uma localidade existente
-- **THEN** o servidor aplica a mesma normalização antes de gravar
+- **WHEN** uma requisição chega diretamente a `POST /api/tickets` só com o texto do local, contendo espaços excedentes ou caixa divergente de um local cadastrado
+- **THEN** o servidor aplica a mesma normalização e o mesmo vínculo antes de gravar
+
+#### Scenario: Local inativo ou de outra Unidade é recusado
+- **WHEN** a abertura indica um local do cadastro que está inativo ou pertence a outra Unidade
+- **THEN** o sistema recusa a abertura com a mensagem de que o local não está disponível
 
 ### Requirement: Título do chamado derivado do Tipo de Problema e do local
 O sistema SHALL compor o título do chamado no servidor, no momento da criação, a partir do nome do Tipo de Problema e da localidade informada, no formato `Tipo de Problema — Local`, e SHALL persistir esse valor junto ao chamado. O título composto NÃO DEVE ultrapassar 100 caracteres; quando a composição exceder esse limite, o sistema SHALL preservar o nome do Tipo de Problema por inteiro e encurtar a localidade, sinalizando o corte.
@@ -213,3 +192,26 @@ O sistema SHALL oferecer "Abrir Chamado" a Técnico, Gestor, Diretor e Administr
 #### Scenario: Diretor abre sem informar a urgência
 - **WHEN** um Diretor abre um chamado mantendo "A classificar" no campo de urgência
 - **THEN** o chamado nasce com a urgência "A classificar"
+
+### Requirement: Local do problema escolhido do cadastro da Unidade
+O campo "Onde está o problema?" SHALL oferecer uma lista pesquisável dos locais ativos do cadastro da Unidade do usuário, sem diferença de caixa e de acentos na busca, e SHALL oferecer a opção "Outro", que exige descrever o local (2 a 60 caracteres). Locais de uma Unidade NÃO DEVEM ser apresentados a usuários de outra Unidade. O chamado SHALL guardar o vínculo ao local escolhido e o texto do local, usado no título e na listagem.
+
+#### Scenario: Escolha de um local cadastrado
+- **WHEN** um Solicitante da "Unidade A" digita "medic" no campo de local
+- **THEN** a lista apresenta "Sala de Medicação" e, ao escolhê-la, o chamado é aberto vinculado a esse local
+
+#### Scenario: Local fora da lista como "Outro"
+- **WHEN** o Solicitante não encontra o local, escolhe "Outro" e descreve "Copa do 2º andar"
+- **THEN** o chamado é aberto com o local "Copa do 2º andar", sem vínculo ao cadastro, e o texto passa a constar dos "Outros" da tela Locais
+
+#### Scenario: "Outro" sem descrição é recusado
+- **WHEN** o Solicitante escolhe "Outro" e não descreve o local
+- **THEN** a abertura é impedida e o campo de descrição é sinalizado
+
+#### Scenario: Locais de outra Unidade não são oferecidos
+- **WHEN** um Solicitante da "Unidade A" abre o formulário e a "Unidade B" possui o local "Almoxarifado"
+- **THEN** "Almoxarifado" não é oferecido
+
+#### Scenario: Unidade sem locais cadastrados
+- **WHEN** a Unidade do usuário não possui locais ativos
+- **THEN** o campo oferece apenas "Outro"

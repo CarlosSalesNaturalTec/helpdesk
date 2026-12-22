@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createTicket, getNiveisUrgencia, getLocais } from '../api/tickets.js';
+import { createTicket, getNiveisUrgencia } from '../api/tickets.js';
 import { apiClient } from '../api/client.js';
 import { createTicketSchema, URGENCIA_A_CLASSIFICAR_LABEL } from '@helpdesk/shared';
 import { useAuth } from '../context/AuthContext.js';
 import { Link } from 'react-router-dom';
 import { useCodigoFalhaReferencia } from '../lib/falhaReferencia.js';
 import { SeletorAnexos } from '../components/SeletorAnexos.js';
+import { SeletorLocal, localParaEnvio, validarLocalEscolhido, type LocalEscolhido } from '../components/SeletorLocal.js';
 
 
 /**
@@ -44,7 +45,7 @@ const ListaIndisponivel: React.FC<{ nome: string; codigo: string | null; onRetry
 export const AbrirChamado: React.FC = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [local, setLocal] = useState('');
+  const [local, setLocal] = useState<LocalEscolhido | null>(null);
   const [descricao, setDescricao] = useState('');
   const [sectorId, setSectorId] = useState<number | ''>('');
   const [problemTypeId, setProblemTypeId] = useState<number | ''>('');
@@ -92,14 +93,6 @@ export const AbrirChamado: React.FC = () => {
   const { data: niveisUrgencia, isLoading: loadingUrgencias, isError: errorUrgencias, refetch: refetchUrgencias } = niveisUrgenciaQuery;
   const codigoFalhaNiveisUrgencia = useCodigoFalhaReferencia('niveisUrgencia', niveisUrgenciaQuery);
 
-  // Sugestões de local: conveniência, não pré-requisito. Se a consulta falhar, o
-  // <datalist> fica vazio e o campo segue sendo um texto livre comum — por isso
-  // `locais` não entra em `referenciasIndisponiveis`.
-  const { data: locais } = useQuery({
-    queryKey: ['locais'],
-    queryFn: () => getLocais(),
-  });
-
   // Os dados de referência precisam estar presentes para que o formulário seja utilizável.
   const referenciasIndisponiveis = !sectors || !allProblemTypes || (podeInformarUrgencia && !niveisUrgencia);
 
@@ -108,11 +101,8 @@ export const AbrirChamado: React.FC = () => {
     mutationFn: createTicket,
     onSuccess: (data) => {
       setSuccessData({ numero: data.numero, id: data.id, anexosNaoEnviados: data.anexosNaoEnviados.map((f) => f.name) });
-      // Um local novo passa a valer como sugestão já na abertura seguinte, inclusive
-      // no "Abrir Outro Chamado", que não desmonta a página.
-      queryClient.invalidateQueries({ queryKey: ['locais'] });
       // Resetar form
-      setLocal('');
+      setLocal(null);
       setDescricao('');
       setSectorId('');
       setProblemTypeId('');
@@ -123,7 +113,9 @@ export const AbrirChamado: React.FC = () => {
     },
     onError: (error: any) => {
       const errMsg = error.response?.data?.error || 'Ocorreu um erro ao enviar o chamado.';
-      setSubmitError(errMsg);
+      setSubmitError(typeof errMsg === 'string' ? errMsg : 'Ocorreu um erro ao enviar o chamado.');
+      // O local escolhido pode ter sido inativado com o formulário aberto: recarrega a lista.
+      queryClient.invalidateQueries({ queryKey: ['locais'] });
     },
   });
 
@@ -133,7 +125,7 @@ export const AbrirChamado: React.FC = () => {
     setValidationErrors({});
 
     const formData = {
-      local,
+      ...localParaEnvio(local),
       descricao,
       sectorId: sectorId as any,
       problemTypeId: problemTypeId as any,
@@ -142,12 +134,14 @@ export const AbrirChamado: React.FC = () => {
 
     // Validação Zod no frontend
     const result = createTicketSchema.safeParse(formData);
-    if (!result.success) {
+    const erroLocal = validarLocalEscolhido(local);
+    if (!result.success || erroLocal) {
       const errorsMap: Record<string, string> = {};
-      result.error.issues.forEach((issue: any) => {
+      result.error?.issues.forEach((issue: any) => {
         const path = issue.path[0] as string;
         errorsMap[path] = issue.message;
       });
+      if (erroLocal) errorsMap.local = erroLocal;
       setValidationErrors(errorsMap);
       return;
     }
@@ -202,7 +196,6 @@ export const AbrirChamado: React.FC = () => {
     );
   }
 
-  const isLocalValid = local.trim().length >= 2 && local.trim().length <= 60;
   const isDescricaoValid = descricao.length >= 10 && descricao.length <= 2000;
 
   return (
@@ -246,38 +239,16 @@ export const AbrirChamado: React.FC = () => {
         </div>
 
         <form onSubmit={handleSubmit}>
-          {/* Local do problema — texto livre com sugestões da própria Unidade */}
+          {/* Local do problema: cadastro da Unidade ou "Outro" (MEL-08) */}
           <div className="form-group">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <label className="form-label" htmlFor="local-input">Onde está o problema?</label>
-              <span style={{
-                fontSize: '12px',
-                color: local.length === 0 ? 'var(--text-muted)' : isLocalValid ? 'var(--success-main)' : 'var(--danger-main)'
-              }}>
-                {local.length}/60 caractere(s) {local.length > 0 && !isLocalValid && '(Mínimo 2)'}
-              </span>
-            </div>
-            <input
-              id="local-input"
-              type="text"
-              list="locais-sugeridos"
-              className={`input-field ${validationErrors.local ? 'input-error' : ''}`}
-              placeholder="Ex.: Recepção, Sala de Medicação"
-              value={local}
-              onChange={(e) => setLocal(e.target.value)}
-              maxLength={60}
-              autoComplete="off"
+            <label className="form-label" htmlFor="local-input">Onde está o problema?</label>
+            <SeletorLocal
+              inputId="local-input"
+              unidadeId={user?.unidadeId}
+              valor={local}
+              onChange={setLocal}
+              erro={validationErrors.local}
             />
-            <datalist id="locais-sugeridos">
-              {locais?.map((l) => (
-                <option key={l} value={l} />
-              ))}
-            </datalist>
-            {validationErrors.local && (
-              <span className="error-message" style={{ color: 'var(--danger-main)', fontSize: '12px', marginTop: '4px', display: 'block' }}>
-                {validationErrors.local}
-              </span>
-            )}
           </div>
 
           <div className="grid-1-1">

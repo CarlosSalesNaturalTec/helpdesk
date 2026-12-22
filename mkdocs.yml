@@ -49,6 +49,7 @@ nav:
   - Funcionalidades:
       - Ciclo de vida do chamado: funcionalidades/ciclo-de-vida.md
       - Anexos: funcionalidades/anexos.md
+      - Locais: funcionalidades/locais.md
       - Notificações: funcionalidades/notificacoes.md
       - Listagem e filtros de chamados: funcionalidades/listagem-chamados.md
       - Relatórios e dashboard: funcionalidades/relatorios-dashboard.md

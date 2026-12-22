@@ -549,6 +549,68 @@ h1, h2, h3, h4, h5, h6 {
   width: 200px;
 }
 
+/* Seletor de local pesquisável (abertura e correção) */
+.seletor-local {
+  position: relative;
+}
+
+.seletor-local .input-field {
+  padding-right: 36px;
+}
+
+.seletor-local-seta {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.seletor-local-lista {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg-card-solid);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+}
+
+.seletor-local-opcao {
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.seletor-local-opcao.ativa {
+  background: var(--primary-tint);
+}
+
+.seletor-local-opcao[aria-selected='true'] {
+  font-weight: 600;
+}
+
+.seletor-local-opcao.outro {
+  border-top: 1px solid var(--border);
+  color: var(--primary-hover);
+}
+
+.seletor-local-aviso {
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
 /* Seleção múltipla de status (Chamados) */
 .status-filter {
   display: flex;
@@ -595,6 +657,28 @@ h1, h2, h3, h4, h5, h6 {
   color: inherit;
   text-decoration: none;
   border-radius: 16px;
+}
+
+/* Navbar mais densa em notebooks: o menu do Admin tem 11 itens */
+@media (min-width: 1025px) and (max-width: 1700px) {
+  .navbar {
+    padding: 0 20px;
+  }
+
+  .nav-links {
+    gap: 2px;
+  }
+
+  .nav-link {
+    padding: 8px;
+  }
+}
+
+/* Tabela com muitas colunas (Usuários) */
+.data-table.data-table-densa th,
+.data-table.data-table-densa td {
+  padding-left: 14px;
+  padding-right: 14px;
 }
 
 /* Grids que colapsam para 1 coluna em telas menores */

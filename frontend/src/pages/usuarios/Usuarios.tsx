@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext.js';
 import { apiClient } from '../../api/client.js';
-import { userSchema, MANAGEABLE_ROLES } from '@helpdesk/shared';
+import { userSchema, MANAGEABLE_ROLES, CARGO_MAX_LENGTH } from '@helpdesk/shared';
 import { maskCpf, maskTelefone, onlyDigits } from '../../utils/masks.js';
 
 interface Unidade {
@@ -20,6 +22,7 @@ interface UserListItem {
   cpf?: string | null;
   telefone?: string | null;
   email: string;
+  cargo?: string | null;
   role: 'SOLICITANTE' | 'TECNICO' | 'GESTOR' | 'DIRETOR' | 'ADMIN';
   unidadeId: number;
   unidade: Unidade;
@@ -42,10 +45,10 @@ const ROLE_LABELS: Record<string, string> = {
 
 export const Usuarios: React.FC = () => {
   const { user: currentUser } = useAuth();
-  const [usuarios, setUsuarios] = useState<UserListItem[]>([]);
+  const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [sectors, setSectors] = useState<Sector[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Form Modal State
@@ -61,6 +64,7 @@ export const Usuarios: React.FC = () => {
   const [role, setRole] = useState<'SOLICITANTE' | 'TECNICO' | 'GESTOR' | 'DIRETOR' | 'ADMIN'>('SOLICITANTE');
   const [unidadeId, setUnidadeId] = useState<number>(0);
   const [sectorId, setSectorId] = useState<number | ''>('');
+  const [cargo, setCargo] = useState('');
   const [senha, setSenha] = useState('');
   
   const [modalError, setModalError] = useState<string | null>(null);
@@ -97,19 +101,70 @@ export const Usuarios: React.FC = () => {
   const sectorTravadoNoGestor =
     currentUser?.role === 'GESTOR' && role === 'TECNICO' && !isSelfEdit;
 
-  const fetchUsuarios = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await apiClient.get<UserListItem[]>('/api/usuarios');
-      setUsuarios(response.data);
-    } catch (err: any) {
-      console.error('Erro ao listar usuários:', err);
-      setError('Não foi possível carregar a lista de usuários.');
-    } finally {
-      setLoading(false);
-    }
+  // A URL é a fonte de verdade dos filtros, como na listagem de chamados.
+  const filtro = (chave: string) => searchParams.get(chave) ?? '';
+  const pagina = Math.max(1, parseInt(filtro('pagina'), 10) || 1);
+  const params = {
+    busca: filtro('busca'),
+    sectorId: filtro('sectorId'),
+    cargo: filtro('cargo'),
+    role: filtro('role'),
+    situacao: filtro('situacao'),
+    unidadeId: isUserAdmin ? filtro('unidadeId') : '',
+    pagina,
   };
+  const temFiltro = Object.entries(params).some(([k, v]) => k !== 'pagina' && v !== '');
+
+  const usuariosQuery = useQuery({
+    queryKey: ['usuarios', params],
+    queryFn: async () =>
+      (await apiClient.get<{ itens: UserListItem[]; total: number; porPagina: number }>('/api/usuarios', { params })).data,
+    // Mantém a lista na tela enquanto o próximo recorte chega.
+    placeholderData: keepPreviousData,
+  });
+  const usuarios = usuariosQuery.data?.itens ?? [];
+  const total = usuariosQuery.data?.total ?? 0;
+  const totalPaginas = Math.max(1, Math.ceil(total / (usuariosQuery.data?.porPagina ?? 20)));
+
+  const { data: cargos = [] } = useQuery({
+    queryKey: ['usuarios', 'cargos'],
+    queryFn: async () => (await apiClient.get<string[]>('/api/usuarios/cargos')).data,
+  });
+
+  /** Refaz a listagem e as sugestões de cargo depois de uma gravação. */
+  const fetchUsuarios = () => queryClient.invalidateQueries({ queryKey: ['usuarios'] });
+
+  // Mudar um filtro volta à página 1. A busca substitui a entrada do histórico do navegador.
+  const mudarFiltro = (mudancas: Record<string, string>, options?: { replace?: boolean }) =>
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (!('pagina' in mudancas)) next.delete('pagina');
+      for (const [chave, valor] of Object.entries(mudancas)) {
+        if (valor) next.set(chave, valor);
+        else next.delete(chave);
+      }
+      return next;
+    }, options);
+  const irParaPagina = (p: number, options?: { replace?: boolean }) =>
+    mudarFiltro({ pagina: p > 1 ? String(p) : '' }, options);
+
+  // Busca com 300 ms de espera, para não consultar o servidor a cada tecla.
+  const [buscaDigitada, setBuscaDigitada] = useState(params.busca);
+  useEffect(() => setBuscaDigitada(params.busca), [params.busca]);
+  useEffect(() => {
+    if (buscaDigitada === params.busca) return;
+    const espera = setTimeout(() => mudarFiltro({ busca: buscaDigitada }, { replace: true }), 300);
+    return () => clearTimeout(espera);
+    // `searchParams` nas dependências: o setSearchParams parte dos parâmetros desta renderização,
+    // e um filtro mudado durante a espera seria perdido.
+  }, [buscaDigitada, searchParams]);
+
+  // A página pedida deixou de existir (ex.: exclusão do último usuário dela).
+  useEffect(() => {
+    if (usuariosQuery.data && !usuariosQuery.isPlaceholderData && pagina > totalPaginas) {
+      irParaPagina(totalPaginas, { replace: true });
+    }
+  }, [usuariosQuery.data, usuariosQuery.isPlaceholderData, pagina, totalPaginas]);
 
   const fetchUnidades = async () => {
     try {
@@ -138,7 +193,6 @@ export const Usuarios: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchUsuarios();
     fetchUnidades();
     fetchSectors();
   }, [currentUser]);
@@ -162,6 +216,7 @@ export const Usuarios: React.FC = () => {
     // Se for admin, usa a primeira unidade, senão a dele
     setUnidadeId(currentUser?.role === 'ADMIN' ? (unidades[0]?.id || 0) : (currentUser?.unidadeId || 0));
     setSectorId('');
+    setCargo('');
     setSenha('');
     setModalError(null);
     setFieldErrors({});
@@ -178,6 +233,7 @@ export const Usuarios: React.FC = () => {
     setRole(userItem.role);
     setUnidadeId(userItem.unidadeId);
     setSectorId(userItem.sectorId || '');
+    setCargo(userItem.cargo || '');
     setSenha('');
     setModalError(null);
     setFieldErrors({});
@@ -200,6 +256,9 @@ export const Usuarios: React.FC = () => {
       role,
       unidadeId: Number(unidadeId),
     };
+
+    // O cargo é de quem gerencia o usuário: na auto-edição não é oferecido nem enviado.
+    if (!isSelfEdit) payload.cargo = cargo;
 
     if (role === 'TECNICO' || role === 'GESTOR') {
       if (!sectorId) {
@@ -227,6 +286,7 @@ export const Usuarios: React.FC = () => {
       if (formatted.role) errors.role = formatted.role._errors[0];
       if (formatted.unidadeId) errors.unidadeId = formatted.unidadeId._errors[0];
       if (formatted.sectorId) errors.sectorId = formatted.sectorId._errors[0];
+      if (formatted.cargo) errors.cargo = formatted.cargo._errors[0];
       if (formatted.senha) errors.senha = formatted.senha._errors[0];
       
       setFieldErrors(errors);
@@ -349,6 +409,23 @@ export const Usuarios: React.FC = () => {
     }
   };
 
+  // Papéis que podem aparecer na lista: os gerenciáveis e o do próprio usuário.
+  const papeisListados = Object.keys(ROLE_LABELS).filter(
+    (r) => (rolesDisponiveis as string[]).includes(r) || r === currentUser?.role,
+  );
+  // Um cargo vindo da URL continua selecionável mesmo que ninguém mais o tenha.
+  const cargosDoFiltro = params.cargo && !cargos.includes(params.cargo) ? [params.cargo, ...cargos] : cargos;
+  type ChaveFiltro = 'sectorId' | 'cargo' | 'role' | 'situacao' | 'unidadeId';
+  const filtros: Array<{ chave: ChaveFiltro; rotulo: string; todos: string; opcoes: Array<[string, string]> }> = [
+    { chave: 'sectorId', rotulo: 'Tipo de Ocorrência', todos: 'Todos os tipos de ocorrência', opcoes: sectors.map((s) => [String(s.id), s.nome]) },
+    { chave: 'cargo', rotulo: 'Função', todos: 'Todas as funções', opcoes: cargosDoFiltro.map((c) => [c, c]) },
+    { chave: 'role', rotulo: 'Papel', todos: 'Todos os papéis', opcoes: papeisListados.map((r) => [r, ROLE_LABELS[r]]) },
+    { chave: 'situacao', rotulo: 'Situação', todos: 'Todas as situações', opcoes: [['ATIVO', 'Ativo'], ['INATIVO', 'Inativo'], ['BLOQUEADO', 'Bloqueado']] },
+  ];
+  if (isUserAdmin) {
+    filtros.push({ chave: 'unidadeId', rotulo: 'Unidade', todos: 'Todas as Unidades', opcoes: unidades.map((u) => [String(u.id), u.nome]) });
+  }
+
   const getRoleLabel = (r: string, sectorNome?: string | null) => {
     switch (r) {
       case 'ADMIN': return 'Admin';
@@ -390,17 +467,58 @@ export const Usuarios: React.FC = () => {
         </div>
       )}
 
-      {loading ? (
+      <div className="glass-panel filter-bar" style={{ padding: '20px', marginBottom: '24px' }}>
+        <div className="filter-field-grow">
+          <input
+            type="text"
+            className="input-field"
+            placeholder="Buscar por nome, e-mail ou CPF..."
+            aria-label="Buscar por nome, e-mail ou CPF"
+            value={buscaDigitada}
+            onChange={(e) => setBuscaDigitada(e.target.value)}
+          />
+        </div>
+        {filtros.map((f) => (
+          <div className="filter-field" key={f.chave}>
+            <select
+              className="input-field"
+              aria-label={f.rotulo}
+              value={params[f.chave]}
+              onChange={(e) => mudarFiltro({ [f.chave]: e.target.value })}
+            >
+              <option value="">{f.todos}</option>
+              {f.opcoes.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
+            </select>
+          </div>
+        ))}
+        {temFiltro && (
+          <button type="button" className="btn btn-secondary" onClick={() => { setBuscaDigitada(''); setSearchParams({}); }}>
+            Limpar filtros
+          </button>
+        )}
+      </div>
+
+      {usuariosQuery.data && (
+        <div role="status" style={{ marginBottom: '16px', color: 'var(--text-muted)', fontSize: '14px', fontWeight: 500 }}>
+          {total} usuário(s) encontrado(s)
+        </div>
+      )}
+
+      {usuariosQuery.isLoading ? (
         <div style={{ textAlign: 'center', padding: '40px' }}>Carregando usuários...</div>
+      ) : usuariosQuery.isError ? (
+        <div className="alert alert-danger">Não foi possível carregar a lista de usuários.</div>
       ) : (
-        <div className="glass-panel data-table-container">
-          <table className="data-table">
+        <>
+        <div className="glass-panel data-table-container" style={{ opacity: usuariosQuery.isPlaceholderData ? 0.6 : 1 }}>
+          <table className="data-table data-table-densa">
             <thead>
               <tr>
                 <th>Nome</th>
                 <th>CPF</th>
                 <th>Telefone</th>
                 <th>E-mail</th>
+                <th>Função</th>
                 <th>Papel</th>
                 <th>Unidade</th>
                 <th>Status</th>
@@ -410,8 +528,8 @@ export const Usuarios: React.FC = () => {
             <tbody>
               {usuarios.length === 0 ? (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-                    Nenhum usuário cadastrado.
+                  <td colSpan={9} style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+                    {temFiltro ? 'Nenhum usuário encontrado com estes filtros.' : 'Nenhum usuário cadastrado.'}
                   </td>
                 </tr>
               ) : (
@@ -428,6 +546,7 @@ export const Usuarios: React.FC = () => {
                     <td>{userItem.cpf || <span style={{ color: 'var(--text-muted)' }}>—</span>}</td>
                     <td>{userItem.telefone ? maskTelefone(userItem.telefone) : <span style={{ color: 'var(--text-muted)' }}>—</span>}</td>
                     <td>{userItem.email}</td>
+                    <td>{userItem.cargo || <span style={{ color: 'var(--text-muted)' }}>—</span>}</td>
                     <td>
                       <span className={`user-badge ${getBadgeClass(userItem.role)}`}>
                         {getRoleLabel(userItem.role, userItem.sector?.nome)}
@@ -509,6 +628,20 @@ export const Usuarios: React.FC = () => {
             </tbody>
           </table>
         </div>
+        {totalPaginas > 1 && (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '16px', marginTop: '32px' }}>
+            <button className="btn btn-secondary" style={{ padding: '8px 16px' }} disabled={pagina <= 1} onClick={() => irParaPagina(pagina - 1)}>
+              Anterior
+            </button>
+            <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>
+              Página <strong>{pagina}</strong> de {totalPaginas}
+            </span>
+            <button className="btn btn-secondary" style={{ padding: '8px 16px' }} disabled={pagina >= totalPaginas} onClick={() => irParaPagina(pagina + 1)}>
+              Próxima
+            </button>
+          </div>
+        )}
+        </>
       )}
 
       {/* Create / Edit Modal */}
@@ -581,9 +714,33 @@ export const Usuarios: React.FC = () => {
                 {fieldErrors.email && <span style={{ color: 'var(--danger)', fontSize: '12px' }}>{fieldErrors.email}</span>}
               </div>
 
+              {!isSelfEdit && (
+                <div className="form-group">
+                  <label className="form-label" htmlFor="usuario-cargo">
+                    Função / Cargo <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>(opcional)</span>
+                  </label>
+                  <input
+                    id="usuario-cargo"
+                    type="text"
+                    list="cargos-usados"
+                    className="input-field"
+                    placeholder="Ex.: Enfermeiro, Médico"
+                    value={cargo}
+                    onChange={(e) => setCargo(e.target.value)}
+                    maxLength={CARGO_MAX_LENGTH}
+                    autoComplete="off"
+                    disabled={submitting}
+                  />
+                  <datalist id="cargos-usados">
+                    {cargos.map((c) => <option key={c} value={c} />)}
+                  </datalist>
+                  {fieldErrors.cargo && <span style={{ color: 'var(--danger)', fontSize: '12px' }}>{fieldErrors.cargo}</span>}
+                </div>
+              )}
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group">
-                  <label className="form-label">Papel / Função</label>
+                  <label className="form-label">Papel</label>
                   <select
                     className="input-field"
                     value={role}

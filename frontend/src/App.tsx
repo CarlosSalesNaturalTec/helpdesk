@@ -13,6 +13,7 @@ import { Relatorios } from './pages/Relatorios.js';
 import { Usuarios } from './pages/usuarios/Usuarios.js';
 import { Unidades } from './pages/unidades/Unidades.js';
 import { Setores } from './pages/setores/Setores.js';
+import { Locais } from './pages/locais/Locais.js';
 import { TiposProblema } from './pages/tipos-problema/TiposProblema.js';
 import { AbrirChamado } from './pages/AbrirChamado.js';
 import { Chamados } from './pages/Chamados.js';
@@ -87,6 +88,16 @@ function AppRoutes() {
           element={
             <ProtectedRoute allowedRoles={['ADMIN', 'DIRETOR', 'GESTOR']}>
               <Usuarios />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Cadastro de Locais - Gestor, Diretor e Admin */}
+        <Route
+          path="/locais"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN', 'DIRETOR', 'GESTOR']}>
+              <Locais />
             </ProtectedRoute>
           }
         />

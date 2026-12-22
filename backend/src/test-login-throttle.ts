@@ -119,8 +119,8 @@ async function run() {
     where: { email: EMAIL },
     data: { failedLoginAttempts: 5, lastFailedLoginAt: new Date(), lockedUntil: new Date(Date.now() + 5 * 60 * 1000) },
   });
-  const resLista = await fastify.inject({ method: 'GET', url: '/api/usuarios', headers: { authorization: `Bearer ${await tokenDe('gestor@helpdesk.com')}` } });
-  const linha = (resLista.json() as Array<{ email: string; bloqueado: boolean }>).find((u) => u.email === EMAIL);
+  const resLista = await fastify.inject({ method: 'GET', url: '/api/usuarios?porPagina=100', headers: { authorization: `Bearer ${await tokenDe('gestor@helpdesk.com')}` } });
+  const linha = (resLista.json() as { itens: Array<{ email: string; bloqueado: boolean }> }).itens.find((u) => u.email === EMAIL);
   assert('listagem sinaliza a conta bloqueada', linha?.bloqueado === true, JSON.stringify(linha));
 
   const statusGestor = await unlock(await tokenDe('gestor@helpdesk.com'), alvo.id);
