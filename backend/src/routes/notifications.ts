@@ -1,6 +1,8 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import { preferenciasAvisosSchema } from '@helpdesk/shared';
+import { WhatsAppService } from '../services/whatsapp.js';
 import { authRequired, requirePasswordChange } from '../middleware/auth.js';
 
 export async function notificationRoutes(fastify: FastifyInstance) {
@@ -59,6 +61,42 @@ export async function notificationRoutes(fastify: FastifyInstance) {
         page,
         limit,
       });
+    }
+  );
+
+  // Preferência de avisos da própria pessoa (MEL-12). `whatsappDisponivel` é falso para quem não
+  // recebe avisos de fila e enquanto a Z-API não está configurada: a tela não oferece a opção.
+  fastify.get(
+    '/api/notifications/preferencias',
+    { preHandler: [authRequired, requirePasswordChange] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const user = request.user!;
+      const { avisosWhatsApp, telefone } = await prisma.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: { avisosWhatsApp: true, telefone: true },
+      });
+      return reply.send({
+        avisosWhatsApp,
+        telefone,
+        whatsappDisponivel: WhatsAppService.configurado() && ['TECNICO', 'GESTOR'].includes(user.role),
+      });
+    }
+  );
+
+  fastify.patch(
+    '/api/notifications/preferencias',
+    { preHandler: [authRequired, requirePasswordChange] },
+    async (request: FastifyRequest, reply: FastifyReply) => {
+      const parseResult = preferenciasAvisosSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.status(400).send({ error: parseResult.error.format() });
+      }
+      const { avisosWhatsApp } = await prisma.user.update({
+        where: { id: request.user!.id },
+        data: { avisosWhatsApp: parseResult.data.avisosWhatsApp },
+        select: { avisosWhatsApp: true },
+      });
+      return reply.send({ avisosWhatsApp });
     }
   );
 

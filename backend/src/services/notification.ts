@@ -1,5 +1,7 @@
 import { prisma } from '../lib/prisma.js';
+import { urgenciaLabel } from '@helpdesk/shared';
 import { EmailService } from './email.js';
+import { WhatsAppService } from './whatsapp.js';
 
 export class NotificationService {
   // Cria uma notificação visual (no banco)
@@ -32,7 +34,82 @@ export class NotificationService {
     });
   }
 
-  // 3.2notifyAssigned: Notifica Solicitante (visual + e-mail) quando técnico assume
+  /**
+   * Avisa a equipe da fila do chamado (MEL-12): Técnicos e Gestores ativos da Unidade e do Tipo de
+   * Ocorrência ATUAIS dele, o mesmo recorte do isolamento. In-app, e-mail e WhatsApp.
+   * `jaAvisados` traz quem agiu e quem recebeu outro aviso do mesmo evento. `origem` = transferência.
+   */
+  private static async avisarFila(ticketId: number, jaAvisados: Set<number>, origem?: string) {
+    const ticket = await prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: {
+        solicitante: { select: { nome: true } },
+        unidade: { select: { nome: true } },
+        sector: { select: { nome: true } },
+        problemType: { select: { nome: true } },
+        localUnidade: { select: { nome: true } },
+      },
+    });
+    if (!ticket) return;
+
+    const equipe = await prisma.user.findMany({
+      where: {
+        ativo: true,
+        role: { in: ['TECNICO', 'GESTOR'] },
+        unidadeId: ticket.unidadeId,
+        sectorId: ticket.sectorId,
+        id: { notIn: [...jaAvisados] },
+      },
+      select: { id: true, nome: true, email: true, telefone: true, avisosWhatsApp: true },
+    });
+    if (equipe.length === 0) return;
+
+    const numero = ticket.numero.toString();
+    await prisma.notification.createMany({
+      data: equipe.map(({ id }) => ({
+        userId: id,
+        ticketId,
+        type: origem ? 'TRANSFERENCIA' : 'NOVO_CHAMADO',
+        message: origem
+          ? `Chamado #${numero} chegou à sua fila, transferido de ${origem}`
+          : `Novo chamado #${numero}: ${ticket.titulo}`,
+      })),
+    }).catch((err) => console.error('[NotificationService] Error creating visual notifications:', err));
+
+    // A descrição fica de fora de propósito: pode citar pacientes, e a Z-API é um terceiro.
+    const local = ticket.local && ticket.localUnidade ? `${ticket.local} (${ticket.localUnidade.nome})` : ticket.local;
+    const resumo = [
+      `Tipo de Ocorrência: ${ticket.sector.nome}`,
+      ...(ticket.problemType ? [`Tipo de Problema: ${ticket.problemType.nome}`] : []),
+      ...(local ? [`Local: ${local}`] : []),
+      `Unidade: ${ticket.unidade.nome}`,
+      `Urgência: ${urgenciaLabel(ticket.urgencia)}`,
+      `Aberto por: ${ticket.solicitante.nome}`,
+    ].join('\n');
+
+    // Aguardado, e não solto: no Cloud Run a CPU é cortada depois da resposta. Cada canal tem o
+    // seu limite de tempo e nenhum dos dois lança.
+    await Promise.allSettled([
+      ...equipe.map((u) => EmailService.sendChamadoNaFila(u.email, u.nome, numero, resumo, ticketId, origem)),
+      WhatsAppService.enviar(
+        equipe.filter((u) => u.avisosWhatsApp).map((u) => u.telefone),
+        `*${origem ? `Chamado #${numero} chegou à sua fila` : `Novo chamado #${numero}`}*\n\n` +
+          `${resumo}\n${origem ? `Transferido de: ${origem}\n` : ''}\n${EmailService.getTicketLink(ticketId)}\n\n` +
+          '_Para não receber estes avisos, desligue-os no sino do sistema._',
+      ),
+    ]);
+  }
+
+  /** Chamado recém-aberto: avisa a equipe, menos quem o abriu. */
+  static async notifyNovoChamado(ticketId: number, autorId: number) {
+    try {
+      await this.avisarFila(ticketId, new Set([autorId]));
+    } catch (error) {
+      console.error('[NotificationService] Error in notifyNovoChamado:', error);
+    }
+  }
+
+  // 3.2 notifyAssigned: Notifica Solicitante (visual + e-mail) quando técnico assume
   static async notifyAssigned(ticketOrId: any) {
     try {
       const ticket = await this.getFullTicket(ticketOrId);
@@ -296,7 +373,7 @@ export class NotificationService {
   }
 
   // notifyTransferencia (MEL-04): Solicitante e Técnico anterior (visual + e-mail) e a equipe da
-  // fila de destino (só visual: o e-mail de chamado novo na fila é da E7). Quem transferiu não é
+  // fila de destino (visual + e-mail + WhatsApp, por avisarFila). Quem transferiu não é
   // avisado, e quem acumula papéis (ex.: Técnico anterior que é também o autor) recebe um só aviso.
   static async notifyTransferencia(
     ticketId: number,
@@ -309,46 +386,32 @@ export class NotificationService {
       const { origem, destino } = dados;
       const avisados = new Set<number>([dados.autorId]);
       const numero = ticket.numero.toString();
-      const emails: Promise<unknown>[] = [];
+      const envios: Promise<unknown>[] = [];
 
       if (!avisados.has(ticket.solicitanteId)) {
         avisados.add(ticket.solicitanteId);
         await this.create(ticket.solicitanteId, ticket.id, 'TRANSFERENCIA', `Chamado #${numero} foi transferido para ${destino}`);
-        emails.push(EmailService.sendTransferenciaSolicitante(
+        envios.push(EmailService.sendTransferenciaSolicitante(
           ticket.solicitante.email, ticket.solicitante.nome, numero, ticket.titulo, destino, ticket.id
         ));
       }
-
-      const equipe = await prisma.user.findMany({
-        where: {
-          ativo: true,
-          role: { in: ['TECNICO', 'GESTOR'] },
-          unidadeId: ticket.unidadeId,
-          sectorId: ticket.sectorId,
-        },
-        select: { id: true },
-      });
 
       if (dados.tecnicoAnteriorId && !avisados.has(dados.tecnicoAnteriorId)) {
         const anterior = await prisma.user.findUnique({ where: { id: dados.tecnicoAnteriorId } });
         if (anterior?.ativo) {
           avisados.add(anterior.id);
           await this.create(anterior.id, ticket.id, 'TRANSFERENCIA', `Chamado #${numero} saiu da sua responsabilidade: foi transferido para ${destino}`);
-          emails.push(EmailService.sendTransferenciaTecnicoAnterior(
+          envios.push(EmailService.sendTransferenciaTecnicoAnterior(
             anterior.email, anterior.nome, numero, ticket.titulo, destino
           ));
         }
       }
 
-      for (const { id } of equipe) {
-        if (avisados.has(id)) continue;
-        avisados.add(id);
-        await this.create(id, ticket.id, 'TRANSFERENCIA', `Chamado #${numero} chegou à sua fila, transferido de ${origem}`);
-      }
+      envios.push(this.avisarFila(ticket.id, avisados, origem));
 
-      const resultados = await Promise.allSettled(emails);
+      const resultados = await Promise.allSettled(envios);
       for (const r of resultados) {
-        if (r.status === 'rejected') console.error('[NotificationService] Email error:', r.reason);
+        if (r.status === 'rejected') console.error('[NotificationService] Error in notifyTransferencia:', r.reason);
       }
     } catch (error) {
       console.error('[NotificationService] Error in notifyTransferencia:', error);

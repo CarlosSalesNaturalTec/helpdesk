@@ -82,6 +82,8 @@ model User {
   lockedUntil           DateTime?
   /// Última falha de senha: define a janela deslizante de 15 min da contagem de tentativas.
   lastFailedLoginAt     DateTime?
+  /// Avisos de chamado na fila por WhatsApp; cada pessoa liga e desliga o seu (MEL-12).
+  avisosWhatsApp        Boolean         @default(true)
   criadoEm              DateTime        @default(now())
   atualizadoEm          DateTime        @updatedAt
   ticketsSolicitados    Ticket[]        @relation("Solicitante")
@@ -210,6 +212,13 @@ model Satisfaction {
   ticket   Ticket   @relation(fields: [ticketId], references: [id])
   nota     Int
   criadoEm DateTime @default(now())
+}
+
+/// Linha única (id 1): queda da instância da Z-API e último alerta enviado aos Admins.
+model WhatsAppSituacao {
+  id                Int       @id @default(1)
+  desconectadoDesde DateTime?
+  alertadoEm        DateTime?
 }
 
 model Notification {

@@ -150,6 +150,8 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         },
       });
 
+      await NotificationService.notifyNovoChamado(ticket.id, user.id);
+
       return reply.status(201).send({
         id: ticket.id,
         numero: ticket.numero.toString(),

@@ -28,6 +28,11 @@ substitutions:
   # CLIENTE — em um fork, troque pelo timbrado dele ou deixe vazio ('') para o
   # layout com a logo do sistema.
   _LETTERHEAD_PATH: timbrado-isetes.jpg
+  # Avisos por WhatsApp (Z-API). Só mude para 'true' DEPOIS de criar os segredos
+  # helpdesk-zapi-instance-id, helpdesk-zapi-token e helpdesk-zapi-client-token:
+  # referenciar um segredo inexistente derruba o deploy. Ver docs/Deploy_GCP.md.
+  # A instância é do CLIENTE — em um fork, mantenha 'false' até ter a dele.
+  _ZAPI_HABILITADO: 'false'
   # URL base do frontend publicado no Firebase Hosting, usada para montar os
   # links dos e-mails (${FRONTEND_URL}/chamados/{id}) e como ALLOWED_ORIGIN do
   # CORS no Cloud Run — as duas vêm desta mesma substituição para não divergir.
@@ -71,6 +76,12 @@ steps:
     args:
       - '-c'
       - |
+        ZAPI_FLAGS=()
+        if [ "${_ZAPI_HABILITADO}" = "true" ]; then
+          ZAPI_FLAGS+=("--set-secrets=ZAPI_INSTANCE_ID=helpdesk-zapi-instance-id:latest")
+          ZAPI_FLAGS+=("--set-secrets=ZAPI_TOKEN=helpdesk-zapi-token:latest")
+          ZAPI_FLAGS+=("--set-secrets=ZAPI_CLIENT_TOKEN=helpdesk-zapi-client-token:latest")
+        fi
         gcloud run deploy ${_CLOUD_RUN_SERVICE} \
           --image=${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REGISTRY_REPO}/${_CLOUD_RUN_SERVICE}:${COMMIT_SHA} \
           --region=${_REGION} \
@@ -91,6 +102,7 @@ steps:
           --set-secrets=DATABASE_URL=helpdesk-database-url:latest \
           --set-secrets=JWT_SECRET=helpdesk-jwt-secret:latest \
           --set-secrets=SENDGRID_API_KEY=helpdesk-sendgrid-api-key:latest \
+          "$${ZAPI_FLAGS[@]}" \
           --add-cloudsql-instances=${PROJECT_ID}:${_REGION}:${_CLOUD_SQL_INSTANCE}
     waitFor: ['docker-push']
 

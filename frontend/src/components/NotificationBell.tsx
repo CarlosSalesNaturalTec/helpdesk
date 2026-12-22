@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client.js';
+import { maskTelefone } from '../utils/masks.js';
 
 interface Notification {
   id: number;
@@ -11,6 +12,13 @@ interface Notification {
   message: string;
   lida: boolean;
   criadoEm: string;
+}
+
+interface PreferenciasAvisos {
+  avisosWhatsApp: boolean;
+  telefone: string | null;
+  /** Falso para quem não recebe avisos de fila e enquanto o WhatsApp não está configurado. */
+  whatsappDisponivel: boolean;
 }
 
 export const NotificationBell: React.FC = () => {
@@ -42,6 +50,23 @@ export const NotificationBell: React.FC = () => {
   });
 
   const notifications = notificationsData?.data ?? [];
+
+  // Preferência de avisos por WhatsApp (MEL-12)
+  const { data: preferencias } = useQuery({
+    queryKey: ['preferenciasAvisos'],
+    queryFn: async () => (await apiClient.get<PreferenciasAvisos>('/api/notifications/preferencias')).data,
+    enabled: isOpen,
+  });
+
+  const preferenciaMutation = useMutation({
+    mutationFn: async (avisosWhatsApp: boolean) => {
+      await apiClient.patch('/api/notifications/preferencias', { avisosWhatsApp });
+      return avisosWhatsApp;
+    },
+    onSuccess: (avisosWhatsApp) => {
+      queryClient.setQueryData<PreferenciasAvisos>(['preferenciasAvisos'], (atual) => atual && { ...atual, avisosWhatsApp });
+    },
+  });
 
   // Recarrega notificações se abrir o dropdown
   useEffect(() => {
@@ -117,6 +142,7 @@ export const NotificationBell: React.FC = () => {
 
   const getIconByType = (type: string) => {
     switch (type) {
+      case 'NOVO_CHAMADO': return '🆕';
       case 'ASSUMIDO': return '🙋';
       case 'AGUARDANDO': return '⏸';
       case 'RESOLVIDO': return '✓';
@@ -307,6 +333,30 @@ export const NotificationBell: React.FC = () => {
               ))
             )}
           </div>
+
+          {preferencias?.whatsappDisponivel && (
+            <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', fontSize: '13px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', color: 'var(--text-main)' }}>
+                <input
+                  type="checkbox"
+                  checked={preferenciaMutation.isPending ? preferenciaMutation.variables : preferencias.avisosWhatsApp}
+                  disabled={preferenciaMutation.isPending}
+                  onChange={(e) => preferenciaMutation.mutate(e.target.checked)}
+                />
+                Receber novos chamados por WhatsApp
+              </label>
+              <div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                {preferencias.telefone
+                  ? `No número ${maskTelefone(preferencias.telefone)}. Se estiver errado, peça a correção a quem gerencia o seu cadastro.`
+                  : 'Seu cadastro está sem telefone. Peça a inclusão a quem o gerencia.'}
+              </div>
+              {preferenciaMutation.isError && (
+                <div role="alert" style={{ marginTop: '4px', fontSize: '12px', color: 'var(--danger)' }}>
+                  Não foi possível salvar. Tente de novo.
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

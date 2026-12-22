@@ -144,7 +144,7 @@ async function runTests() {
     console.log(`   [Assert] Solicitante envia nova mensagem com técnico associado: ${resMsgSol2.statusCode === 201 ? 'Passou ✓' : 'FALHOU ✗'}`);
 
     const tecNotifs = await prisma.notification.findMany({ where: { userId: tec.id } });
-    console.log(`   [Assert] Técnico tem 1 notificação visual do tipo MENSAGEM: ${tecNotifs.length === 1 && tecNotifs[0].type === 'MENSAGEM' ? 'Passou ✓' : 'FALHOU ✗'}`);
+    console.log(`   [Assert] Técnico tem o aviso do novo chamado e o da MENSAGEM: ${tecNotifs.map((n) => n.type).sort().join() === 'MENSAGEM,NOVO_CHAMADO' ? 'Passou ✓' : 'FALHOU ✗'}`);
 
     // 6. Testar API de Unread Count
     console.log('-> Testando GET /api/notifications/unread-count...');

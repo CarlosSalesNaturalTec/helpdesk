@@ -100,6 +100,10 @@ O desbloqueio respeita o mesmo escopo da tela: você só desbloqueia quem pode g
     Se o usuário só errou a senha algumas vezes, desbloqueie. Uma senha nova obriga a pessoa a
     trocá-la no próximo acesso. Redefina a senha só quando ela realmente foi esquecida.
 
+## WhatsApp desconectado
+
+Os avisos de novo chamado por WhatsApp saem de um número dedicado do Instituto, conectado à Z-API. Se ele se desconectar, ou se a assinatura vencer, você recebe o e-mail **"Avisos por WhatsApp interrompidos"**, no máximo um por dia. Entre no painel da Z-API, confira a assinatura e conecte o número de novo pelo QR Code: os avisos voltam a partir do próximo chamado, e os do período sem conexão não são reenviados. O e-mail e as notificações no sistema não são afetados.
+
 ## Chamados e relatórios globais
 
 O Administrador pode filtrar o Dashboard, os Relatórios e a listagem de Chamados por Unidade e por Tipo de Ocorrência (ao clicar em um cartão do Dashboard, os recortes aplicados seguem para a listagem), algo que os demais perfis não têm acesso — os relatórios de outros perfis são sempre restritos à própria Unidade.

@@ -60,6 +60,10 @@ Só o Técnico atribuído corrige: um colega do mesmo Tipo de Ocorrência que en
 
 Quando outra pessoa (o Solicitante ou a gestão) corrige o local de um chamado seu, você recebe notificação e e-mail com o local anterior e o novo.
 
+## Avisos de novo chamado
+
+Quando um chamado entra na sua fila, você é avisado no sino, por e-mail e, se ativado na instalação, por WhatsApp. Para parar de receber no WhatsApp, abra o sino e desmarque **Receber novos chamados por WhatsApp**. Veja [Notificações](../funcionalidades/notificacoes.md#whatsapp).
+
 ## Reatribuição
 
 Um Gestor, Diretor ou Administrador pode reatribuir um chamado para outro Técnico (ou Gestor) da mesma Unidade e do mesmo Tipo de Ocorrência — você será notificado se um chamado for atribuído a você por reatribuição, ou se um chamado seu for movido para outro colega.

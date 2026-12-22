@@ -122,5 +122,5 @@ export * from './schemas/anexo.js';
 export * from './schemas/local.js';
 
 // Listagem de usuários e cargo (MEL-07, MEL-09).
-export { usuarioQuerySchema, SituacaoUsuarioEnum, CARGO_MAX_LENGTH } from './schemas/user.js';
+export { preferenciasAvisosSchema, usuarioQuerySchema, SituacaoUsuarioEnum, CARGO_MAX_LENGTH } from './schemas/user.js';
 export type { SituacaoUsuario } from './schemas/user.js';

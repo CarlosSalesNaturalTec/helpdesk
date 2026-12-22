@@ -40,6 +40,9 @@ export const userSchema = z.object({
   }
 });
 
+/** Preferência da própria pessoa em `PATCH /api/notifications/preferencias`. */
+export const preferenciasAvisosSchema = z.object({ avisosWhatsApp: z.boolean() });
+
 export const SituacaoUsuarioEnum = z.enum(['ATIVO', 'INATIVO', 'BLOQUEADO']);
 
 /** Parâmetro vazio na query string equivale a ausente. */
