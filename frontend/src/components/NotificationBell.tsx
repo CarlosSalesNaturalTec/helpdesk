@@ -17,7 +17,7 @@ interface Notification {
 interface PreferenciasAvisos {
   avisosWhatsApp: boolean;
   telefone: string | null;
-  /** Falso para quem não recebe avisos de fila e enquanto o WhatsApp não está configurado. */
+  /** Falso para quem não recebe estes avisos e enquanto o WhatsApp não está configurado. */
   whatsappDisponivel: boolean;
 }
 
@@ -343,7 +343,7 @@ export const NotificationBell: React.FC = () => {
                   disabled={preferenciaMutation.isPending}
                   onChange={(e) => preferenciaMutation.mutate(e.target.checked)}
                 />
-                Receber novos chamados por WhatsApp
+                Receber avisos de chamados por WhatsApp
               </label>
               <div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--text-muted)' }}>
                 {preferencias.telefone

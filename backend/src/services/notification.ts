@@ -34,12 +34,8 @@ export class NotificationService {
     });
   }
 
-  /**
-   * Avisa a equipe da fila do chamado (MEL-12): Técnicos e Gestores ativos da Unidade e do Tipo de
-   * Ocorrência ATUAIS dele, o mesmo recorte do isolamento. In-app, e-mail e WhatsApp.
-   * `jaAvisados` traz quem agiu e quem recebeu outro aviso do mesmo evento. `origem` = transferência.
-   */
-  private static async avisarFila(ticketId: number, jaAvisados: Set<number>, origem?: string) {
+  /** Chamado e resumo usados nos avisos à equipe por e-mail e WhatsApp. */
+  private static async dadosDoAviso(ticketId: number) {
     const ticket = await prisma.ticket.findUnique({
       where: { id: ticketId },
       include: {
@@ -50,7 +46,30 @@ export class NotificationService {
         localUnidade: { select: { nome: true } },
       },
     });
-    if (!ticket) return;
+    if (!ticket) return null;
+
+    // A descrição fica de fora de propósito: pode citar pacientes, e a Z-API é um terceiro.
+    const local = ticket.local && ticket.localUnidade ? `${ticket.local} (${ticket.localUnidade.nome})` : ticket.local;
+    const resumo = [
+      `Tipo de Ocorrência: ${ticket.sector.nome}`,
+      ...(ticket.problemType ? [`Tipo de Problema: ${ticket.problemType.nome}`] : []),
+      ...(local ? [`Local: ${local}`] : []),
+      `Unidade: ${ticket.unidade.nome}`,
+      `Urgência: ${urgenciaLabel(ticket.urgencia)}`,
+      `Aberto por: ${ticket.solicitante.nome}`,
+    ].join('\n');
+    return { ticket, resumo };
+  }
+
+  /**
+   * Avisa a equipe da fila do chamado (MEL-12): Técnicos e Gestores ativos da Unidade e do Tipo de
+   * Ocorrência ATUAIS dele, o mesmo recorte do isolamento. In-app, e-mail e WhatsApp.
+   * `jaAvisados` traz quem agiu e quem recebeu outro aviso do mesmo evento. `origem` = transferência.
+   */
+  private static async avisarFila(ticketId: number, jaAvisados: Set<number>, origem?: string) {
+    const aviso = await this.dadosDoAviso(ticketId);
+    if (!aviso) return;
+    const { ticket, resumo } = aviso;
 
     const equipe = await prisma.user.findMany({
       where: {
@@ -76,28 +95,25 @@ export class NotificationService {
       })),
     }).catch((err) => console.error('[NotificationService] Error creating visual notifications:', err));
 
-    // A descrição fica de fora de propósito: pode citar pacientes, e a Z-API é um terceiro.
-    const local = ticket.local && ticket.localUnidade ? `${ticket.local} (${ticket.localUnidade.nome})` : ticket.local;
-    const resumo = [
-      `Tipo de Ocorrência: ${ticket.sector.nome}`,
-      ...(ticket.problemType ? [`Tipo de Problema: ${ticket.problemType.nome}`] : []),
-      ...(local ? [`Local: ${local}`] : []),
-      `Unidade: ${ticket.unidade.nome}`,
-      `Urgência: ${urgenciaLabel(ticket.urgencia)}`,
-      `Aberto por: ${ticket.solicitante.nome}`,
-    ].join('\n');
-
     // Aguardado, e não solto: no Cloud Run a CPU é cortada depois da resposta. Cada canal tem o
     // seu limite de tempo e nenhum dos dois lança.
     await Promise.allSettled([
       ...equipe.map((u) => EmailService.sendChamadoNaFila(u.email, u.nome, numero, resumo, ticketId, origem)),
-      WhatsAppService.enviar(
+      this.enviarWhatsApp(
         equipe.filter((u) => u.avisosWhatsApp).map((u) => u.telefone),
-        `*${origem ? `Chamado #${numero} chegou à sua fila` : `Novo chamado #${numero}`}*\n\n` +
-          `${resumo}\n${origem ? `Transferido de: ${origem}\n` : ''}\n${EmailService.getTicketLink(ticketId)}\n\n` +
-          '_Para não receber estes avisos, desligue-os no sino do sistema._',
+        origem ? `Chamado #${numero} chegou à sua fila` : `Novo chamado #${numero}`,
+        origem ? `${resumo}\nTransferido de: ${origem}` : resumo,
+        ticketId,
       ),
     ]);
+  }
+
+  private static enviarWhatsApp(telefones: Array<string | null>, titulo: string, resumo: string, ticketId: number) {
+    return WhatsAppService.enviar(
+      telefones,
+      `*${titulo}*\n\n${resumo}\n\n${EmailService.getTicketLink(ticketId)}\n\n` +
+        '_Para não receber estes avisos, desligue-os no sino do sistema._',
+    );
   }
 
   /** Chamado recém-aberto: avisa a equipe, menos quem o abriu. */
@@ -329,8 +345,9 @@ export class NotificationService {
     }
   }
 
-  // 3.8 notifyReassignment: Notifica novo Técnico + Solicitante (visual + e-mail)
-  static async notifyReassignment(ticketOrId: any, novoTecnicoOrId: any) {
+  // 3.8 notifyReassignment: Notifica novo Técnico (visual + e-mail + WhatsApp) + Solicitante (visual + e-mail)
+  // Quem atribui o chamado a si mesmo não recebe o WhatsApp.
+  static async notifyReassignment(ticketOrId: any, novoTecnicoOrId: any, autorId?: number) {
     try {
       const ticket = await this.getFullTicket(ticketOrId);
       if (!ticket) return;
@@ -347,13 +364,21 @@ export class NotificationService {
       // 1. Notificar o Novo Técnico
       const msgTecnico = `Chamado #${ticket.numero} foi atribuído a você`;
       await this.create(novoTecnico.id, ticket.id, 'REATRIBUICAO', msgTecnico);
-      await EmailService.sendReatribuicaoNovoTecnico(
-        novoTecnico.email,
-        novoTecnico.nome,
-        ticket.numero.toString(),
-        ticket.titulo,
-        ticket.id
-      ).catch(err => console.error('[NotificationService] Email error:', err));
+      const avisarWhatsApp = async () => {
+        if (!novoTecnico.avisosWhatsApp || novoTecnico.id === autorId) return;
+        const aviso = await this.dadosDoAviso(ticket.id);
+        if (aviso) await this.enviarWhatsApp([novoTecnico.telefone], msgTecnico, aviso.resumo, ticket.id);
+      };
+      await Promise.all([
+        EmailService.sendReatribuicaoNovoTecnico(
+          novoTecnico.email,
+          novoTecnico.nome,
+          ticket.numero.toString(),
+          ticket.titulo,
+          ticket.id
+        ).catch(err => console.error('[NotificationService] Email error:', err)),
+        avisarWhatsApp().catch(() => console.error('[NotificationService] Falha no aviso de atribuição por WhatsApp')),
+      ]);
 
       // 2. Notificar o Solicitante
       const msgSolicitante = `Chamado #${ticket.numero} foi reatribuído para o técnico ${novoTecnico.nome}`;

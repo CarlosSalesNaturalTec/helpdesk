@@ -800,7 +800,7 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         });
       }
 
-      await NotificationService.notifyReassignment(updatedTicket, tecnicoId).catch(err => fastify.log.error(err));
+      await NotificationService.notifyReassignment(updatedTicket, tecnicoId, user.id).catch(err => fastify.log.error(err));
 
       return reply.send({
         id: updatedTicket.id,
