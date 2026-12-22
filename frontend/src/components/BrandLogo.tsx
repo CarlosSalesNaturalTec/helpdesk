@@ -1,18 +1,17 @@
 import React from 'react';
 import { APP_NAME } from '../config.js';
 
-import logoVerticalWebp from '../assets/brand/logo-vertical.webp';
-import logoVerticalPng from '../assets/brand/logo-vertical.png';
-import logoHorizontalWebp from '../assets/brand/logo-horizontal.webp';
-import logoHorizontalPng from '../assets/brand/logo-horizontal.png';
-import markWebp from '../assets/brand/mark.webp';
-import markPng from '../assets/brand/mark.png';
+import logoVertical from '../assets/brand/logo-vertical.svg';
+import logoHorizontal from '../assets/brand/logo-horizontal.svg';
+import mark from '../assets/brand/mark.svg';
 
-const VARIANTS = {
-  vertical: { webp: logoVerticalWebp, png: logoVerticalPng },
-  horizontal: { webp: logoHorizontalWebp, png: logoHorizontalPng },
-  mark: { webp: markWebp, png: markPng },
-} as const;
+const VARIANTS = { vertical: logoVertical, horizontal: logoHorizontal, mark } as const;
+
+/**
+ * As variantes horizontal e vertical trazem "SOLUTOS" desenhado. Com outro APP_NAME, quem as usa
+ * cai no símbolo acompanhado do nome em texto, para a tela nunca mostrar dois nomes.
+ */
+export const LOGO_TRAZ_O_NOME = APP_NAME === 'SOLUTOS';
 
 interface BrandLogoProps {
   variant: keyof typeof VARIANTS;
@@ -21,20 +20,13 @@ interface BrandLogoProps {
   style?: React.CSSProperties;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ variant, height, className, style }) => {
-  const { webp, png } = VARIANTS[variant];
-
-  return (
-    <picture>
-      <source srcSet={webp} type="image/webp" />
-      <img
-        src={png}
-        alt={APP_NAME}
-        height={height}
-        decoding="async"
-        className={className}
-        style={{ height, width: 'auto', display: 'block', ...style }}
-      />
-    </picture>
-  );
-};
+export const BrandLogo: React.FC<BrandLogoProps> = ({ variant, height, className, style }) => (
+  <img
+    src={VARIANTS[variant]}
+    alt={APP_NAME}
+    height={height}
+    decoding="async"
+    className={className}
+    style={{ height, width: 'auto', display: 'block', ...style }}
+  />
+);

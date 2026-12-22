@@ -2,8 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { loginSchema } from '@helpdesk/shared';
-import { BrandLogo } from '../components/BrandLogo.js';
-import { API_URL, FULL_NAME } from '../config.js';
+import { BrandLogo, LOGO_TRAZ_O_NOME } from '../components/BrandLogo.js';
+import { API_URL, CLIENT_NAME, FULL_NAME } from '../config.js';
 
 export const Login: React.FC = () => {
   const { login, user } = useAuth();
@@ -84,14 +84,14 @@ export const Login: React.FC = () => {
       }}>
         <div style={{ marginBottom: '32px' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
-            <div className="brand-logo-capsule">
-              {/* Só o símbolo até a logomarca com "SOLUTOS" (MEL-13): a variante vertical traz o nome antigo desenhado. */}
-              <BrandLogo variant="mark" height={88} />
-            </div>
+            <BrandLogo variant={LOGO_TRAZ_O_NOME ? 'vertical' : 'mark'} height={LOGO_TRAZ_O_NOME ? 128 : 88} />
           </div>
-          <h2 style={{ fontSize: '28px', background: 'var(--brand-gradient)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', marginBottom: '8px' }}>
-            {FULL_NAME}
-          </h2>
+          {/* A logo já traz o nome do produto: abaixo dela vai só o do cliente, se houver. */}
+          {(!LOGO_TRAZ_O_NOME || CLIENT_NAME) && (
+            <h2 style={{ fontSize: '24px', color: 'var(--text-muted)', fontWeight: 400, marginBottom: '8px' }}>
+              {LOGO_TRAZ_O_NOME ? CLIENT_NAME : FULL_NAME}
+            </h2>
+          )}
           <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
             Entre na sua conta para acessar o portal
           </p>

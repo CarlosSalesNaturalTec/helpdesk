@@ -14,4 +14,6 @@ node folha.cjs ./svg esbocos-logomarca-solutos.pdf
 A letra é a Outfit (licença OFL), a mesma da interface. As cores foram estimadas a partir da imagem do timbrado:
 azul-petróleo `#0E3F5F` e verde `#1FA565`.
 
-**São esboços**: nada aqui é usado pelo sistema. A aplicação espera a aprovação da T.I.
+**Escolhido: esboço 3** (22/12/2026). As cópias em uso estão em `frontend/src/assets/brand/`; o ícone da aba
+(`frontend/public/favicon.svg`) tem o contorno mais grosso, para continuar legível em 16 px. Em fundo escuro ou em
+uma cor, use as versões `esboco-3-*-escuro` e `esboco-3-*-mono` de `svg/`.

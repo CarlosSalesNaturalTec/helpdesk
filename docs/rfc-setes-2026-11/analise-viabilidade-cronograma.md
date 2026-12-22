@@ -16,9 +16,8 @@ Todos os itens são viáveis na arquitetura atual. Nenhum exige trocar de stack.
 respondeu ao questionário de decisões e à proposta de logomarca em 21/12/2026 (§3), e nenhuma
 decisão bloqueia mais o início das etapas. O que segue pendente:
 
-- a conta Z-API com número dedicado (MEL-12), que o cliente já está criando;
-- o arquivo original do timbrado (MEL-11), que tem plano B;
-- a escolha da T.I. entre os três esboços da logomarca (MEL-13).
+- as credenciais da Z-API e o número dedicado, para ligar o WhatsApp já implementado (MEL-12);
+- o arquivo original do timbrado (MEL-11), que tem plano B em uso.
 
 Em 21/12/2026 o cliente também definiu a identidade do sistema: o **produto passa a se chamar
 SOLUTOS** (antes SOLUTUS) e o **cliente é ISETES**. Isso gera a etapa curta E8 (§4).
@@ -42,7 +41,7 @@ aceito, e fica registrado.
 | MEL-10 | Dashboard de causa-raiz | ✅ | G (4 d) | baixo | MEL-07, MEL-08 |
 | MEL-11 | Papel timbrado no PDF | ✅ | P (1,5 d) | baixo | original em alta (plano B: imagem atual) |
 | MEL-12 | Alertas por e-mail / WhatsApp (SMS fora) | ✅ | G (4 d) | médio (Z-API) | contrato Z-API + número |
-| MEL-13 | Redesign da logo | ➖ proposta aprovada (B + D) | P (0,5 d) | — | escolha do esboço pela T.I. |
+| MEL-13 | Redesign da logo | ➖ proposta aprovada (B + D) | P (0,5 d) | — | — |
 
 **Total estimado:** ~32,5 dias úteis de desenvolvimento (inclui manual do usuário e verificação de
 cada mudança), mais homologação do cliente. Cerca de 6 a 7 semanas com uma pessoa. A arte da
@@ -399,7 +398,7 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 - **MEL-12:** a conta Z-API e o número dedicado estão sendo criados pelo cliente. O código
   está pronto (E7); para ligar, precisamos das credenciais (instância, token e Client-Token) para o
   Secret Manager.
-- **MEL-13:** a T.I. precisa escolher um dos três esboços (`logomarca/esbocos-logomarca-solutos.pdf`).
+- **MEL-13:** escolhido o esboço 3 (✓ de folhas). Falta só confirmar as cores, se o Instituto tiver os códigos oficiais.
 
 ## 4. Cronograma (dias úteis, uma pessoa, uma change OpenSpec por etapa)
 
@@ -408,8 +407,7 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 | Situação | Etapas | Dias estimados |
 |---|---|---|
 | ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4, E5, E6, E7 (WhatsApp desligado até as credenciais) | 32 |
-| 🔄 Aguardando o cliente | MEL-13: escolha entre os três esboços | — |
-| ⏳ A implementar | MEL-13 (aplicação) | 0,5 |
+| 🔄 Implementada, aguardando merge | MEL-13 (esboço 3) | 0,5 |
 
 Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência) → E6 (relatórios) → E7 (notificações). O E8 foi
 antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
@@ -429,7 +427,7 @@ E5 Transfer.                       ██████                    MEL-04 
 E6 Relatórios                            ████████            MEL-10, MEL-11  [concluída]
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)  [concluída]
 E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)  [concluída]
-MEL-13      ✔ proposta aprovada (B + D) → esboços → aplicação (fora da estimativa)
+MEL-13      ✔ proposta aprovada (B + D) → esboço 3 → aplicação  [aguardando merge]
 Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒  (contínua, por etapa)
 ```
 
@@ -444,7 +442,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ✅ Concluída: PR #34, arquivada em 22/12/2026 |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ✅ Concluída: PR #35, arquivada em 22/12/2026. O WhatsApp é ligado quando chegarem as credenciais Z-API |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
-| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | 🔄 Três esboços prontos em `logomarca/`; aguarda a escolha da T.I. |
+| — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | 🔄 Implementada com o esboço 3, aguardando merge; arquivada em 22/12/2026 |
 
 **Notas do cronograma**
 

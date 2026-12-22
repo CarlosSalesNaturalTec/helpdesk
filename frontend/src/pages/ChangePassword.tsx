@@ -89,9 +89,7 @@ export const ChangePassword: React.FC = () => {
       }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
           <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
-            <div className="brand-logo-capsule">
-              <BrandLogo variant="mark" height={64} />
-            </div>
+            <BrandLogo variant="mark" height={64} />
           </div>
           <h2 style={{ fontSize: '24px', color: 'var(--text-main)', marginBottom: '8px' }}>
             {user?.passwordResetRequired ? 'Alteração de Senha Obrigatória' : 'Alterar Senha'}

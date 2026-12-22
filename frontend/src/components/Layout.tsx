@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.js';
 import { NotificationBell } from './NotificationBell.js';
-import { BrandLogo } from './BrandLogo.js';
+import { BrandLogo, LOGO_TRAZ_O_NOME } from './BrandLogo.js';
 import { APP_NAME, CLIENT_NAME } from '../config.js';
 
 export const Layout: React.FC = () => {
@@ -63,11 +63,8 @@ export const Layout: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <header className="navbar" ref={navRef}>
         <div className="nav-brand">
-          <div className="brand-logo-capsule">
-            {/* Só o símbolo até a logomarca com "SOLUTOS" (MEL-13): a variante horizontal traz o nome antigo desenhado. */}
-            <BrandLogo variant="mark" height={36} />
-          </div>
-          {APP_NAME}
+          <BrandLogo variant={LOGO_TRAZ_O_NOME ? 'horizontal' : 'mark'} height={36} />
+          {!LOGO_TRAZ_O_NOME && APP_NAME}
           {CLIENT_NAME && <>{' '}<span>{CLIENT_NAME}</span></>}
         </div>
 
