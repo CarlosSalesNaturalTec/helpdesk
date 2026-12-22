@@ -442,7 +442,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ✅ Concluída: PR #32, arquivada em 22/12/2026 |
 | E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ✅ Concluída: PR #33, arquivada em 22/12/2026 |
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ✅ Concluída: PR #34, arquivada em 22/12/2026 |
-| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | 🔄 Implementada, aguardando merge; arquivada em 22/12/2026. O WhatsApp é ligado quando chegarem as credenciais Z-API |
+| E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | 🔄 Implementada: PR #35 aguardando merge, arquivada em 22/12/2026. O WhatsApp é ligado quando chegarem as credenciais Z-API |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
 | — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | ⏳ Aguarda arte |
 
