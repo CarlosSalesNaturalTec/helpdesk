@@ -367,12 +367,12 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 ## 4. Cronograma (dias úteis, uma pessoa, uma change OpenSpec por etapa)
 
-### Andamento (atualizado em 21/12/2026)
+### Andamento (atualizado em 22/12/2026)
 
 | Situação | Etapas | Dias estimados |
 |---|---|---|
 | ✅ Concluídas e em produção | E0, E8, E1, E2, E3 | 13 |
-| 🔄 Em andamento | E4 | 5 |
+| 🔄 Implementada, aguardando merge | E4 | 5 |
 | ⏳ A implementar | E5, E6, E7, MEL-13 (aplicação) | 14,5 + arte |
 
 Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução). O E8 foi
@@ -388,7 +388,7 @@ E0 Hotfix   ███                                              BUG-01 (sess�
 E1 Abertura   ████████                                       MEL-01, MEL-06  [concluída]
 E2 Anexos           ███████                                  MEL-02, MEL-05  [concluída]
 E3 Resolução             ███                                 MEL-03  [concluída]
-E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09  [em andamento]
+E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09  [aguardando merge]
 E5 Transfer.                       ██████                    MEL-04
 E6 Relatórios                            ████████            MEL-10, MEL-11
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
@@ -403,7 +403,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — | ✅ Concluída: PR #29, arquivada em 21/12/2026 |
 | E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | ✅ Concluída: PR #30, arquivada em 21/12/2026 |
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ✅ Concluída: PR #31, arquivada em 21/12/2026 |
-| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | 🔄 Em andamento |
+| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | 🔄 Implementada: PR #32 aguardando merge, arquivada em 22/12/2026 |
 | E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ⏳ A implementar (dependência E1 atendida) |
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ A implementar |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ A implementar (aguarda credenciais Z-API) |
