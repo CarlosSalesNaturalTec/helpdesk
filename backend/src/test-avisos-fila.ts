@@ -168,6 +168,33 @@ async function run() {
       !mensagens.some((m) => ['5571911111111', '5571944444444'].includes(m.phone)) &&
       emails.some((e) => e.to === tecSec.email && e.body.includes('transferido de')), { mensagens, emails });
 
+    console.log('\nAtribuição');
+    const atribuir = async (quem: Usuario, para: Usuario, id: number) => {
+      mensagens = []; emails = [];
+      const inicio = Date.now();
+      const r = await fastify.inject({
+        method: 'PATCH', url: `/api/tickets/${id}/reassign`, headers: { authorization: `Bearer ${token(quem)}` }, payload: { tecnicoId: para.id },
+      });
+      return { status: r.statusCode, ms: Date.now() - inicio };
+    };
+    const x = await abrir(solic, ti, ptTi.id);
+    const r1 = await atribuir(gestor, tec, x.id);
+    assert('só o Técnico atribuído recebe o WhatsApp, com link e sem a descrição',
+      r1.status === 200 && mensagens.length === 1 && mensagens[0].phone === '5571911111111' && mensagens[0].message.includes('atribuído a você') &&
+      mensagens[0].message.includes(`/chamados/${x.id}`) && !mensagens[0].message.includes('paciente'), { r1, mensagens });
+    assert('o e-mail ao Técnico continua', emails.some((e) => e.to === tec.email));
+    const r2 = await atribuir(gestor, gestor, x.id);
+    assert('quem atribui a si mesmo não recebe WhatsApp', r2.status === 200 && mensagens.length === 0, { r2, mensagens });
+    await pref(tec, 'PATCH', { avisosWhatsApp: false });
+    const r3 = await atribuir(gestor, tec, x.id);
+    assert('desligado: sem WhatsApp, com e-mail', r3.status === 200 && mensagens.length === 0 && emails.some((e) => e.to === tec.email), r3);
+    await pref(tec, 'PATCH', { avisosWhatsApp: true });
+    await atribuir(gestor, gestor, x.id);
+    modo = 'muda';
+    const r4 = await atribuir(gestor, tec, x.id);
+    assert('Z-API sem resposta: atribuição concluída em até 6 s', r4.status === 200 && r4.ms < 6000 && emails.some((e) => e.to === tec.email), r4);
+    modo = 'ok';
+
     console.log('\nFalhas da Z-API');
     const alertas = () => emails.filter((e) => e.subject.includes('WhatsApp interrompidos') && e.to === admin.email).length;
     modo = 'desconectada';

@@ -340,6 +340,8 @@ cuidados:
 >   perderia. A abertura espera os envios em paralelo, no pior caso ~4,5 s (com a Z-API fora do ar).
 > - Com o número desconectado, nada é enviado nem represado, e o Admin recebe um e-mail por dia.
 >   A verificação ocorre quando há um chamado a avisar.
+> - A **atribuição** a um técnico também avisa por WhatsApp (o item 2.3.3 do relatório pede "aberto ou
+>   atribuído"). Incluído depois da E7, na change `whatsapp-atribuicao`.
 > - O Diretor não recebe os avisos. **Vale pedir ao cliente que confira os celulares da equipe**.
 
 ### MEL-13: redesign da logo

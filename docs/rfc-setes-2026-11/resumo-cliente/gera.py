@@ -39,7 +39,7 @@ G=[
 ('MEL-11','Usar o papel timbrado do Instituto nos relatórios em PDF.',
  'Todas as páginas do PDF saem com o timbrado. Usamos a imagem que estava no próprio relatório de 11/11, que fica um pouco borrada quando impressa.','<b class="ok">Pronto</b><br><small>pode melhorar com o arquivo original</small>'),
 ('MEL-12','Avisar os técnicos por e-mail, WhatsApp e/ou SMS quando um chamado for aberto ou atribuído.',
- 'Quando um chamado é aberto ou transferido, os técnicos e gestores do setor são avisados no sistema e por <b>e-mail</b>. Quando um chamado é passado a um técnico, ele também é avisado dessas duas formas. O aviso de chamado novo por <b>WhatsApp</b> está construído, mas ainda desligado. Cada pessoa poderá desativar o seu. SMS ficou de fora, como combinado.','<b class="wait">WhatsApp aguarda o Instituto</b>'),
+ 'Quando um chamado é aberto ou transferido, os técnicos e gestores do setor são avisados no sistema e por <b>e-mail</b>. Quando um chamado é passado a um técnico, ele também é avisado dessas duas formas. O aviso por <b>WhatsApp</b>, nos mesmos casos, está construído, mas ainda desligado. Cada pessoa poderá desativar o seu. SMS ficou de fora, como combinado.','<b class="wait">WhatsApp aguarda o Instituto</b>'),
 ]),
 ('2.4. Identidade visual',[
 ('MEL-13','Criar uma nova logomarca, moderna e minimalista.',

@@ -62,7 +62,7 @@ Quando outra pessoa (o Solicitante ou a gestão) corrige o local de um chamado s
 
 ## Avisos de novo chamado
 
-Quando um chamado entra na sua fila, você é avisado no sino, por e-mail e, se ativado na instalação, por WhatsApp. Para parar de receber no WhatsApp, abra o sino e desmarque **Receber novos chamados por WhatsApp**. Veja [Notificações](../funcionalidades/notificacoes.md#whatsapp).
+Quando um chamado entra na sua fila, ou é atribuído a você por outra pessoa, você é avisado no sino, por e-mail e, se ativado na instalação, por WhatsApp. Para parar de receber no WhatsApp, abra o sino e desmarque **Receber avisos de chamados por WhatsApp**. Veja [Notificações](../funcionalidades/notificacoes.md#whatsapp).
 
 ## Reatribuição
 

@@ -102,7 +102,7 @@ O desbloqueio respeita o mesmo escopo da tela: você só desbloqueia quem pode g
 
 ## WhatsApp desconectado
 
-Os avisos de novo chamado por WhatsApp saem de um número dedicado do Instituto, conectado à Z-API. Se ele se desconectar, ou se a assinatura vencer, você recebe o e-mail **"Avisos por WhatsApp interrompidos"**, no máximo um por dia. Entre no painel da Z-API, confira a assinatura e conecte o número de novo pelo QR Code: os avisos voltam a partir do próximo chamado, e os do período sem conexão não são reenviados. O e-mail e as notificações no sistema não são afetados.
+Os avisos de chamados por WhatsApp saem de um número dedicado do Instituto, conectado à Z-API. Se ele se desconectar, ou se a assinatura vencer, você recebe o e-mail **"Avisos por WhatsApp interrompidos"**, no máximo um por dia. Entre no painel da Z-API, confira a assinatura e conecte o número de novo pelo QR Code: os avisos voltam a partir do próximo chamado, e os do período sem conexão não são reenviados. O e-mail e as notificações no sistema não são afetados.
 
 ## Chamados e relatórios globais
 
