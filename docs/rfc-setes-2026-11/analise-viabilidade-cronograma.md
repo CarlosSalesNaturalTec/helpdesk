@@ -415,7 +415,7 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | ✅ Concluída: PR #30, arquivada em 21/12/2026 |
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ✅ Concluída: PR #31, arquivada em 21/12/2026 |
 | E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ✅ Concluída: PR #32, arquivada em 22/12/2026 |
-| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | 🔄 Implementada: aguardando PR e merge, arquivada em 22/12/2026 |
+| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | 🔄 Implementada: PR #33 aguardando merge, arquivada em 22/12/2026 |
 | E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ Próxima (dependência E4 atendida) |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ A implementar (aguarda credenciais Z-API) |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
