@@ -6,6 +6,7 @@ import { getReportMetrics, generateReportPdf } from '../api/reports.js';
 import { UnitSelector } from '../components/UnitSelector.js';
 import { SectorSelector } from '../components/SectorSelector.js';
 import { StatusCard } from '../components/StatusCard.js';
+import { CausaRaiz } from '../components/CausaRaiz.js';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { BRANDING_SLUG } from '../config.js';
 
@@ -34,10 +35,12 @@ export const Relatorios: React.FC = () => {
     sectorId: canFilterSector ? sectorId : undefined,
   };
 
+  const filtrosCompletos = periodo !== 'custom' || (!!dataInicio && !!dataFim);
+
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['reportMetrics', periodo, dataInicio, dataFim, dimensao, isAdmin ? unidadeId : null, canFilterSector ? sectorId : null],
     queryFn: () => getReportMetrics(filters),
-    enabled: periodo !== 'custom' || (!!dataInicio && !!dataFim),
+    enabled: filtrosCompletos,
   });
 
   const handleGeneratePdf = async () => {
@@ -185,6 +188,8 @@ export const Relatorios: React.FC = () => {
           </div>
         </div>
       )}
+
+      {filtrosCompletos && <CausaRaiz filters={filters} />}
     </div>
   );
 };

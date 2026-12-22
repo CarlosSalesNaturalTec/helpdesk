@@ -7,6 +7,8 @@ import { JwtPayload } from '../lib/jwt.js';
 import { authRequired, requirePasswordChange, requireRole } from '../middleware/auth.js';
 import { statusLabel, urgenciaLabel } from '@helpdesk/shared';
 import { fullName, brandingSlug } from '../lib/branding.js';
+import { agregarLocais, agregarSolicitantes, type LinhaLocalTipo, type LinhaSolicitante } from '../lib/causa-raiz.js';
+import { caminhoDoTimbrado, LAYOUT_PADRAO, LAYOUT_TIMBRADO, type LayoutPdf } from '../lib/timbrado.js';
 
 const LOGO_PRINT_PATH = path.join(__dirname, '../../src/assets/logo-print.png');
 
@@ -208,6 +210,50 @@ async function computeCards(scope: ReportScope): Promise<ReportCards> {
   return { total, taxaFechamento, tmaHoras, satisfacaoMedia };
 }
 
+/**
+ * Causa-raiz (MEL-10): de onde e de quem vêm os chamados do escopo. A Unidade do local é a do
+ * chamado, salvo quando ele foi transferido (`localUnidadeId`, ver `unidadeDoLocal()`).
+ */
+async function computeCausaRaiz(scope: ReportScope) {
+  const params: any[] = [scope.startDate, scope.endDate];
+  const filtro = appendScopeSql(`WHERE t."criadoEm" >= $1 AND t."criadoEm" <= $2`, params, scope);
+
+  const [porLocal, porSolicitante] = await Promise.all([
+    prisma.$queryRawUnsafe<LinhaLocalTipo[]>(
+      `SELECT COALESCE(l."nome", t."local") AS "local", (l."id" IS NOT NULL) AS "cadastrado",
+              un."id" AS "unidadeId", un."nome" AS "unidade",
+              pt."id" AS "problemTypeId", pt."nome" AS "problemType", sec."nome" AS "sector",
+              COUNT(*)::int AS "total"
+       FROM "Ticket" t
+       JOIN "Unidade" un ON un."id" = COALESCE(t."localUnidadeId", t."unidadeId")
+       JOIN "Sector" sec ON sec."id" = t."sectorId"
+       LEFT JOIN "Local" l ON l."id" = t."localId"
+       LEFT JOIN "ProblemType" pt ON pt."id" = t."problemTypeId"
+       ${filtro}
+       GROUP BY 1, 2, 3, 4, 5, 6, 7
+       ORDER BY 1, 3, 5`,
+      ...params,
+    ),
+    prisma.$queryRawUnsafe<LinhaSolicitante[]>(
+      `SELECT u."id", u."nome", u."cargo", un."id" AS "unidadeId", un."nome" AS "unidade",
+              COUNT(*)::int AS "total"
+       FROM "Ticket" t
+       JOIN "User" u ON u."id" = t."solicitanteId"
+       JOIN "Unidade" un ON un."id" = u."unidadeId"
+       ${filtro}
+       GROUP BY u."id", un."id"
+       ORDER BY u."id"`,
+      ...params,
+    ),
+  ]);
+
+  return {
+    total: porSolicitante.reduce((acc, s) => acc + s.total, 0),
+    ...agregarLocais(porLocal, scope.targetUnidadeId),
+    ...agregarSolicitantes(porSolicitante, scope.targetUnidadeId),
+  };
+}
+
 interface PdfTicketRow {
   numero: string;
   /**
@@ -305,14 +351,13 @@ const TICKET_COLUMNS: { key: keyof PdfTicketRow; title: string; width: number }[
   { key: 'abertura', title: 'Abertura', width: 58 },
 ];
 
-function drawTicketList(doc: PDFKit.PDFDocument, groups: UnidadeGroup[]) {
+function drawTicketList(doc: PDFKit.PDFDocument, groups: UnidadeGroup[], limiteInferior: number) {
   const left = doc.page.margins.left;
   const tableWidth = TICKET_COLUMNS.reduce((acc, c) => acc + c.width, 0);
   const cellPadding = 2;
-  const bottomLimit = () => doc.page.height - doc.page.margins.bottom - 30; // reserva para o rodapé
 
   const ensureSpace = (height: number): boolean => {
-    if (doc.y + height > bottomLimit()) {
+    if (doc.y + height > limiteInferior) {
       doc.addPage();
       return true;
     }
@@ -382,6 +427,38 @@ function drawTicketList(doc: PDFKit.PDFDocument, groups: UnidadeGroup[]) {
   }
 }
 
+/**
+ * Cria o documento já na primeira página, com o timbrado do deploy ao fundo de todas as páginas
+ * ou, sem ele, no layout padrão. Um timbrado ausente ou ilegível nunca impede o relatório.
+ */
+function criarDocumento(aoFalhar: (err: unknown) => void): { doc: PDFKit.PDFDocument; layout: LayoutPdf; timbrado: boolean } {
+  const novo = (layout: LayoutPdf) =>
+    new PDFDocument({ margins: layout.margins, size: 'A4', bufferPages: true, autoFirstPage: false });
+
+  const caminho = caminhoDoTimbrado();
+  if (caminho) {
+    try {
+      const doc = novo(LAYOUT_TIMBRADO);
+      // Aberta uma vez só, a imagem entra uma única vez no arquivo, por mais páginas que ele tenha.
+      // `openImage` existe no PDFKit, mas falta nos tipos.
+      const imagem = (doc as any).openImage(caminho);
+      doc.on('pageAdded', () => {
+        const { x, y } = doc;
+        doc.image(imagem, 0, 0, { width: doc.page.width, height: doc.page.height });
+        doc.x = x;
+        doc.y = y;
+      });
+      doc.addPage();
+      return { doc, layout: LAYOUT_TIMBRADO, timbrado: true };
+    } catch (err) {
+      aoFalhar(err);
+    }
+  }
+  const doc = novo(LAYOUT_PADRAO);
+  doc.addPage();
+  return { doc, layout: LAYOUT_PADRAO, timbrado: false };
+}
+
 export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
   fastify.post('/api/reports/pdf', {
     preHandler: [authRequired, requirePasswordChange, requireRole(['GESTOR', 'DIRETOR', 'ADMIN'])],
@@ -408,7 +485,9 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     const listedCount = groups.reduce((acc, g) => acc + g.total, 0);
     const isSemDados = cards.total === 0;
 
-    const doc = new PDFDocument({ margin: 50, size: 'A4', bufferPages: true });
+    const { doc, layout, timbrado } = criarDocumento((err) =>
+      request.log.error({ err }, 'Timbrado indisponível: relatório gerado no layout padrão'),
+    );
 
     reply.header('Content-Type', 'application/pdf');
     reply.header('Content-Disposition', `attachment; filename="relatorio_${brandingSlug()}.pdf"`);
@@ -416,15 +495,17 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     // We can just return the document stream and pipe it to the reply
     reply.send(doc);
 
-    // Cabeçalho
-    const logoWidth = 80;
-    const headerStartY = doc.y;
-    try {
-      doc.image(LOGO_PRINT_PATH, doc.page.width / 2 - logoWidth / 2, headerStartY, { width: logoWidth });
-      doc.y = headerStartY + logoWidth * (204 / 240) + 10;
-    } catch (e) {
-      // Ativo indisponível: segue apenas com o cabeçalho textual abaixo
-      doc.y = headerStartY;
+    // Cabeçalho: com o timbrado, a identidade é só a do Instituto (decisão do cliente)
+    if (!timbrado) {
+      const logoWidth = 80;
+      const headerStartY = doc.y;
+      try {
+        doc.image(LOGO_PRINT_PATH, doc.page.width / 2 - logoWidth / 2, headerStartY, { width: logoWidth });
+        doc.y = headerStartY + logoWidth * (204 / 240) + 10;
+      } catch (e) {
+        // Ativo indisponível: segue apenas com o cabeçalho textual abaixo
+        doc.y = headerStartY;
+      }
     }
 
     doc.fontSize(20).text(`Relatório ${fullName}`, { align: 'center' });
@@ -471,7 +552,9 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
         try {
           const base64Data = body.chartImage.replace(/^data:image\/png;base64,/, '');
           const imgBuffer = Buffer.from(base64Data, 'base64');
-          doc.image(imgBuffer, 50, doc.y, { width: 495 });
+          // `fit` e não `width`: o gráfico feito numa tela estreita é mais alto que largo e
+          // passaria do fim da página, por cima do rodapé do timbrado.
+          doc.image(imgBuffer, 50, doc.y, { fit: [495, layout.limiteInferior - doc.y], align: 'center' });
         } catch (e) {
           doc.text('Erro ao carregar o gráfico.', { align: 'center' });
         }
@@ -490,7 +573,7 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
         doc.fillColor('#000000');
       }
       doc.moveDown(0.5);
-      drawTicketList(doc, groups);
+      drawTicketList(doc, groups, layout.limiteInferior);
     }
 
     // Rodapé em todas as páginas (escrito abaixo da margem inferior, que é zerada temporariamente)
@@ -503,7 +586,7 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
       doc.font('Helvetica').fontSize(9).fillColor('#000000').text(
         `Gerado por ${user.nome || 'Usuário'} em ${geradoEm} — página ${i + 1} de ${range.count}`,
         50,
-        doc.page.height - 40,
+        layout.rodapeY,
         { width: doc.page.width - 100, align: 'center', lineBreak: false },
       );
       doc.page.margins.bottom = originalBottom;
@@ -512,6 +595,18 @@ export const reportsRoutes: FastifyPluginAsync = async (fastify: FastifyInstance
     doc.end();
 
     return reply;
+  });
+
+  // Rota à parte de /metrics: não é refeita a cada troca de dimensão do gráfico, e uma falha
+  // aqui não derruba os cartões.
+  fastify.get<{ Querystring: ReportFilters }>('/api/reports/causa-raiz', {
+    preHandler: [authRequired, requirePasswordChange, requireRole(['GESTOR', 'DIRETOR', 'ADMIN'])],
+  }, async (request, reply) => {
+    const scope = resolveReportScope(request.user!, request.query);
+    if ('error' in scope) {
+      return reply.status(400).send({ error: scope.error });
+    }
+    return computeCausaRaiz(scope);
   });
 
   fastify.get<{ Querystring: MetricsQuery }>('/api/reports/metrics', {

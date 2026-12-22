@@ -679,8 +679,8 @@ docker history us-central1-docker.pkg.dev/<PROJECT_ID>/helpdesk-repo/helpdesk-ba
 ## 15. Publicar para outro cliente (fork)
 
 O produto se chama **SOLUTOS** em toda publicação. Cada cliente tem a sua própria instalação, feita
-a partir de um **fork** deste repositório; o que muda entre clientes é só o nome do cliente e a
-infraestrutura. Não há multi-tenancy: uma instalação atende um cliente.
+a partir de um **fork** deste repositório; o que muda entre clientes é só o nome do cliente, o
+papel timbrado e a infraestrutura. Não há multi-tenancy: uma instalação atende um cliente.
 
 1. **Faça o fork** do repositório para o novo cliente.
 2. **Crie a infraestrutura** num projeto GCP próprio, seguindo os passos 1 a 9 deste guia (Cloud SQL,
@@ -688,6 +688,10 @@ infraestrutura. Não há multi-tenancy: uma instalação atende um cliente.
    `helpdesk-sendgrid-api-key`, Firebase Hosting e trigger do Cloud Build).
 3. **No `cloudbuild.yaml` do fork**, altere as substituições:
    - `_CLIENT_NAME`: o nome do novo cliente (vazio exibe só "SOLUTOS");
+   - `_LETTERHEAD_PATH`: o papel timbrado do PDF de relatórios. O valor deste repositório é o timbrado
+     do ISETES: **troque-o** pelo arquivo do novo cliente (imagem A4 em `backend/src/assets/`) ou deixe-o
+     vazio (`''`), e apague `timbrado-isetes.jpg`. As margens em `backend/src/lib/timbrado.ts`
+     (`LAYOUT_TIMBRADO`) foram medidas para o desenho do ISETES;
    - as de infraestrutura: `_REGION`, `_ARTIFACT_REGISTRY_REPO`, `_CLOUD_RUN_SERVICE`,
      `_CLOUD_SQL_INSTANCE`, `_VITE_API_URL`, `_GCS_BUCKET_NAME`, `_EMAIL_FROM` e `_FRONTEND_URL`.
 4. **No `.firebaserc` do fork**, troque o projeto `default` pelo projeto GCP do novo cliente.
@@ -696,7 +700,8 @@ infraestrutura. Não há multi-tenancy: uma instalação atende um cliente.
    que só precisam mudar o padrão do cliente, se quiser que o ambiente local exiba o mesmo que a produção.
 
 Com isso, a aba do navegador, a barra superior, o Login, os e-mails, o PDF de relatórios e o título do
-manual passam a exibir "SOLUTOS — {cliente}", sem nenhuma mudança de código. O arquivo do PDF
+manual passam a exibir "SOLUTOS — {cliente}", sem nenhuma mudança de código (salvo as margens, se o
+timbrado tiver outro desenho). O arquivo do PDF
 baixado acompanha: `relatorio_solutos_{cliente}.pdf`.
 
 ---

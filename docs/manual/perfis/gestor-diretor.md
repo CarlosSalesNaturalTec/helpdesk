@@ -125,4 +125,4 @@ Essas regras valem no servidor, não apenas na tela: a interface esconde o que v
 
 ## Relatórios
 
-Em **Relatórios**, o Diretor vê métricas de toda a sua Unidade (total de chamados, taxa de fechamento, tempo médio de atendimento, satisfação média) e a distribuição por status, prioridade, categoria ou satisfação, com exportação em PDF. O Gestor vê as mesmas métricas restritas ao seu Tipo de Ocorrência. Veja detalhes em [Relatórios e dashboard](../funcionalidades/relatorios-dashboard.md).
+Em **Relatórios**, o Diretor vê métricas de toda a sua Unidade (total de chamados, taxa de fechamento, tempo médio de atendimento, satisfação média) e a distribuição por status, prioridade, categoria ou satisfação, com exportação em PDF. O Gestor vê as mesmas métricas restritas ao seu Tipo de Ocorrência. A seção **Causa-raiz** da mesma tela aponta os locais, as pessoas e as funções com mais chamados, e quais problemas se repetem em cada local. Veja detalhes em [Relatórios e dashboard](../funcionalidades/relatorios-dashboard.md).

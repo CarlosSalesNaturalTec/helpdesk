@@ -104,6 +104,8 @@ O desbloqueio respeita o mesmo escopo da tela: você só desbloqueia quem pode g
 
 O Administrador pode filtrar o Dashboard, os Relatórios e a listagem de Chamados por Unidade e por Tipo de Ocorrência (ao clicar em um cartão do Dashboard, os recortes aplicados seguem para a listagem), algo que os demais perfis não têm acesso — os relatórios de outros perfis são sempre restritos à própria Unidade.
 
+Na seção [Causa-raiz](../funcionalidades/relatorios-dashboard.md#causa-raiz) dos Relatórios, sem filtro de Unidade, locais de mesmo nome em Unidades diferentes aparecem em linhas separadas, cada uma com a sua Unidade.
+
 ## Isolamento de dados
 
 O Administrador é o único perfil sem restrição de Unidade ou Tipo de Ocorrência nas consultas. Todos os demais perfis têm o acesso filtrado no backend — veja [Acesso e segurança](../operacao/acesso-e-seguranca.md).
