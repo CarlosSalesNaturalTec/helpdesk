@@ -13,6 +13,9 @@ Cada evento relevante do ciclo de vida de um chamado gera uma notificação **in
 | Chamado fechado administrativamente | Solicitante |
 | Chamado reaberto | Técnico(s) responsável(is), ou todos os Técnicos da Unidade se não houver um Técnico atribuído |
 | Chamado reatribuído | Novo Técnico responsável **e** Solicitante |
+| Chamado transferido para outra área ou Unidade | Solicitante e Técnico anterior (in-app e e-mail); Técnicos e Gestores do destino (só in-app) |
+
+Quem faz a transferência não é notificado dela. O e-mail ao Técnico anterior não traz link, porque ele deixa de ter acesso ao chamado; pelo mesmo motivo, notificações antigas de um chamado transferido deixam de abri-lo para a equipe de origem.
 
 ## Notificações in-app
 

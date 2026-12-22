@@ -30,6 +30,8 @@ O chamado é criado no status **Aberto**, aguardando um Técnico assumir.
 
 Em **Meus Chamados**, veja a lista com status, urgência ("A classificar" até que a equipe a defina) e data. Abra um chamado para ver o histórico completo de mudanças de status e a troca de mensagens com o Técnico responsável.
 
+Às vezes a equipe **transfere** o chamado para outra área ou Unidade, que é quem pode resolvê-lo. Você é notificado, o chamado volta a **Aberto** até alguém de lá assumi-lo, e nada muda para você: continue acompanhando, respondendo e avaliando pela mesma tela. Não é preciso abrir outro chamado.
+
 ## Corrigir o local do chamado
 
 Errou a sala ao abrir o chamado? Na tela do chamado, clique no lápis ao lado de **Local**, escolha o local correto e clique em **Salvar**. A lista é a mesma da abertura, com a opção **Outro (descrever)**.

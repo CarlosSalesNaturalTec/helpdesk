@@ -69,7 +69,7 @@ export async function locaisRoutes(fastify: FastifyInstance) {
       FROM (
         SELECT mode() WITHIN GROUP (ORDER BY "local") AS "texto", count(*)::int AS "chamados"
         FROM "Ticket"
-        WHERE "unidadeId" = ${unidadeId} AND "localId" IS NULL AND "local" IS NOT NULL
+        WHERE COALESCE("localUnidadeId", "unidadeId") = ${unidadeId} AND "localId" IS NULL AND "local" IS NOT NULL
         GROUP BY lower("local")
       ) o
       LEFT JOIN "Local" l ON l."unidadeId" = ${unidadeId} AND lower(l."nome") = lower(o."texto")

@@ -192,4 +192,33 @@ Atenciosamente,
 ${fullName}.`;
     return this.send(toEmail, subject, body);
   }
+
+  // 9. TRANSFERENCIA: chamado movido para outro Tipo de Ocorrência e/ou Unidade (MEL-04)
+  static async sendTransferenciaSolicitante(toEmail: string, solicitanteNome: string, ticketNumero: string | number, ticketTitulo: string, destino: string, ticketId: number) {
+    const subject = `Chamado #${ticketNumero} foi transferido`;
+    const body = `Olá, ${solicitanteNome}.
+
+Seu chamado #${ticketNumero} ("${ticketTitulo}") foi transferido para a equipe de ${destino} e aguarda atendimento.
+
+Você continua acompanhando o chamado normalmente pelo link abaixo:
+${this.getTicketLink(ticketId)}
+
+Atenciosamente,
+${fullName}.`;
+    return this.send(toEmail, subject, body);
+  }
+
+  // Sem link: o Técnico anterior deixa de ter acesso ao chamado, e o link daria em erro.
+  static async sendTransferenciaTecnicoAnterior(toEmail: string, tecnicoNome: string, ticketNumero: string | number, ticketTitulo: string, destino: string) {
+    const subject = `Chamado #${ticketNumero} foi transferido para outra equipe`;
+    const body = `Olá, ${tecnicoNome}.
+
+O chamado #${ticketNumero} ("${ticketTitulo}"), pelo qual você era responsável, foi transferido para a equipe de ${destino} e não está mais sob sua responsabilidade.
+
+Nenhuma ação sua é necessária.
+
+Atenciosamente,
+${fullName}.`;
+    return this.send(toEmail, subject, body);
+  }
 }

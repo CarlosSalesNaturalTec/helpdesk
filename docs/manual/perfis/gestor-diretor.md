@@ -24,6 +24,18 @@ Na listagem, o filtro **Urgência → A classificar** mostra o que ainda espera 
 
 Em um chamado que ainda não está fechado, reatribua o Técnico (ou Gestor) responsável — o destino precisa pertencer à mesma Unidade **e** ao mesmo Tipo de Ocorrência do chamado. O Gestor só reatribui chamados da sua própria área; o Diretor reatribui chamados de qualquer área da Unidade. A lista de destinatários é montada a partir do próprio chamado e traz os Técnicos e Gestores ativos da mesma Unidade e do mesmo Tipo de Ocorrência — então um Gestor encontra ali os outros Gestores da sua área, ainda que não possa gerenciá-los na tela de **Usuários**. Isso é útil para redistribuir carga de trabalho ou repassar um chamado para quem tem mais contexto sobre o problema. Técnico e Solicitante são notificados da mudança.
 
+## Transferência para outra área ou Unidade
+
+A reatribuição troca a pessoa dentro da mesma equipe. Para mandar o chamado a **outra equipe**, use **🔀 Transferir Chamado**: escolha a Unidade, o Tipo de Ocorrência e o Tipo de Problema de destino, com uma observação opcional. O destino pode ser qualquer Tipo de Ocorrência ativo de qualquer Unidade.
+
+O Gestor transfere os chamados da sua área; o Diretor, os de qualquer área da Unidade. O Técnico também transfere os que atende e os que estão na fila. Chamados **Resolvidos** ou **Fechados** não são transferidos.
+
+Ao confirmar, o chamado volta a **Aberto**, sem técnico, na fila do destino, com a urgência, as mensagens e os anexos preservados. **A sua equipe deixa de vê-lo**, e ele passa a contar no Dashboard e nos relatórios do destino. O Diretor continua vendo o que foi transferido entre áreas da própria Unidade. Quem abriu o chamado acompanha normalmente.
+
+A tela avisa quando o destino não tem Técnico nem Gestor ativo. A transferência continua possível, mas só o Diretor de lá e o Administrador verão o chamado até haver equipe.
+
+O histórico guarda a origem, o destino, quem transferiu e a observação.
+
 ## Corrigir o local do chamado
 
 Em um chamado que ainda não está fechado, clique no lápis ao lado de **Local**, na tela do chamado, para corrigir a localidade. O Gestor corrige chamados da sua própria área; o Diretor, de qualquer área da Unidade.

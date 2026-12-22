@@ -2,12 +2,12 @@ import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { authRequired, requirePasswordChange, requireRole } from '../middleware/auth.js';
-import { scopeWhere, inRoleScope, canViewTicket, serviceAccessError } from '../lib/rbac.js';
+import { scopeWhere, inRoleScope, canViewTicket, serviceAccessError, podeTransferir } from '../lib/rbac.js';
 import { validateTransition } from '../lib/workflow.js';
 import { NotificationService } from '../services/notification.js';
 import { armazenamentoConfigurado } from '../lib/storage.js';
 import { AnexoErro, lerMultipart, validarArquivos, enviarAnexos, apagarAnexos } from '../lib/attachment.js';
-import { LocalErro, resolverLocalDoChamado, buildTicketTitulo } from '../lib/local.js';
+import { LocalErro, resolverLocalDoChamado, buildTicketTitulo, unidadeDoLocal } from '../lib/local.js';
 import { resolvePendenciaMotivo, listPendenciaMotivos } from '../lib/pendencia.js';
 import { inicioAtendimentoAtual } from '../lib/resolucao.js';
 import {
@@ -18,11 +18,15 @@ import {
   ticketQuerySchema,
   updateTicketLocalSchema,
   classificarUrgenciaSchema,
+  transferTicketSchema,
+  STATUS_TRANSFERIVEIS,
   URGENCIA_A_CLASSIFICAR,
   AnexoOrigemEnum,
   validarHoraResolucao,
 } from '@helpdesk/shared';
 
+const MSG_SEM_DIREITO_TRANSFERIR =
+  'Apenas o técnico responsável, o Gestor, o Diretor ou o Administrador podem transferir este chamado.';
 const MSG_ARMAZENAMENTO_AUSENTE = 'Configuração de armazenamento ausente (GCS_BUCKET_NAME).';
 
 /** Anexos no detalhe: ordem de envio, com o autor. */
@@ -359,6 +363,33 @@ export async function ticketRoutes(fastify: FastifyInstance) {
     }
   );
 
+  // 3c. Pares Unidade × Tipo de Ocorrência com equipe ativa, para a tela avisar quando o destino
+  // da transferência não tem quem atenda (MEL-04, D7). Só identificadores: nada sobre pessoas.
+  fastify.get<{ Params: { id: string } }>(
+    '/api/tickets/:id/transfer-destinos',
+    { preHandler: [authRequired, requirePasswordChange] },
+    async (request, reply) => {
+      const id = parseInt(request.params.id);
+      if (isNaN(id)) return reply.status(400).send({ error: 'ID inválido' });
+
+      const user = request.user!;
+      const ticket = await prisma.ticket.findUnique({ where: { id } });
+      if (!ticket || !canViewTicket(user, ticket)) {
+        return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (!podeTransferir(user, ticket)) {
+        return reply.status(403).send({ error: MSG_SEM_DIREITO_TRANSFERIR });
+      }
+
+      const pares = await prisma.user.findMany({
+        where: { ativo: true, role: { in: ['TECNICO', 'GESTOR'] }, sectorId: { not: null } },
+        distinct: ['unidadeId', 'sectorId'],
+        select: { unidadeId: true, sectorId: true },
+      });
+      return reply.send(pares);
+    }
+  );
+
   // 4. Obter Detalhes do Chamado
   fastify.get<{ Params: { id: string } }>(
     '/api/tickets/:id',
@@ -385,6 +416,9 @@ export async function ticketRoutes(fastify: FastifyInstance) {
             select: { id: true, nome: true },
           },
           problemType: {
+            select: { id: true, nome: true },
+          },
+          localUnidade: {
             select: { id: true, nome: true },
           },
           _count: {
@@ -776,6 +810,147 @@ export async function ticketRoutes(fastify: FastifyInstance) {
     }
   );
 
+  // 7b. Transferir o chamado para a fila de outro Tipo de Ocorrência e/ou Unidade (MEL-04).
+  //
+  // Transferir é mudar unidadeId/sectorId: o destino passa a ver e a origem deixa de ver pelas
+  // regras de escopo de sempre, sem exceção. A volta a ABERTO não passa por validateTransition()
+  // porque só existe aqui — em ALLOWED_TRANSITIONS, ela valeria também em PATCH /:id/status.
+  // Recusas: 404 a quem não vê, 403 a quem vê sem o direito, 422 pelo status, 409 se o chamado
+  // mudou entre a leitura e a gravação.
+  fastify.patch<{ Params: { id: string } }>(
+    '/api/tickets/:id/transfer',
+    { preHandler: [authRequired, requirePasswordChange] },
+    async (request, reply) => {
+      const id = parseInt(request.params.id);
+      if (isNaN(id)) return reply.status(400).send({ error: 'ID inválido' });
+
+      const user = request.user!;
+      const ticket = await prisma.ticket.findUnique({
+        where: { id },
+        include: {
+          unidade: { select: { nome: true } },
+          sector: { select: { nome: true } },
+          problemType: { select: { nome: true } },
+          tecnico: { select: { id: true, nome: true } },
+        },
+      });
+      if (!ticket || !canViewTicket(user, ticket)) {
+        return reply.status(404).send({ error: 'Chamado não encontrado' });
+      }
+      if (!podeTransferir(user, ticket)) {
+        return reply.status(403).send({ error: MSG_SEM_DIREITO_TRANSFERIR });
+      }
+      if (!STATUS_TRANSFERIVEIS.includes(ticket.status)) {
+        return reply.status(422).send({ error: 'Chamados resolvidos ou fechados não podem ser transferidos.' });
+      }
+
+      const parseResult = transferTicketSchema.safeParse(request.body);
+      if (!parseResult.success) {
+        return reply.status(400).send({ error: parseResult.error.issues[0].message });
+      }
+      const { unidadeId, sectorId, problemTypeId } = parseResult.data;
+      const observacao = parseResult.data.observacao || undefined;
+
+      if (unidadeId === ticket.unidadeId && sectorId === ticket.sectorId) {
+        return reply.status(400).send({ error: 'O chamado já está nesta Unidade e neste Tipo de Ocorrência.' });
+      }
+      const [unidade, sector, problemType] = await Promise.all([
+        prisma.unidade.findUnique({ where: { id: unidadeId }, select: { nome: true } }),
+        prisma.sector.findFirst({ where: { id: sectorId, ativo: true }, select: { nome: true } }),
+        prisma.problemType.findFirst({ where: { id: problemTypeId, sectorId, ativo: true }, select: { nome: true } }),
+      ]);
+      if (!unidade) return reply.status(400).send({ error: 'Unidade de destino inválida.' });
+      if (!sector) return reply.status(400).send({ error: 'Tipo de ocorrência de destino inválido ou inativo.' });
+      if (!problemType) {
+        return reply.status(400).send({ error: 'Escolha um tipo de problema ativo do tipo de ocorrência de destino.' });
+      }
+
+      // O ambiente físico não acompanha a transferência (D6); de volta à Unidade dele, zera.
+      const unidadeLocal = unidadeDoLocal(ticket);
+      const statusAnterior = ticket.status;
+
+      const transferido = await prisma.$transaction(async (tx) => {
+        const { count } = await tx.ticket.updateMany({
+          where: {
+            id,
+            status: statusAnterior,
+            tecnicoId: ticket.tecnicoId,
+            unidadeId: ticket.unidadeId,
+            sectorId: ticket.sectorId,
+          },
+          data: {
+            unidadeId,
+            sectorId,
+            problemTypeId,
+            localUnidadeId: unidadeLocal !== unidadeId ? unidadeLocal : null,
+            // Chamado anterior ao campo Local não tem de que compor: mantém o título.
+            ...(ticket.local ? { titulo: buildTicketTitulo(problemType.nome, ticket.local) } : {}),
+            status: 'ABERTO',
+            tecnicoId: null,
+            pendenciaMotivo: null,
+          },
+        });
+        if (count === 0) return false;
+
+        await tx.ticketHistory.create({
+          data: {
+            ticketId: id,
+            type: 'REATRIBUICAO',
+            // Guarda os nomes além dos ids: eles podem mudar, e a origem deixa de constar do chamado.
+            content: {
+              transferencia: true,
+              de: {
+                unidadeId: ticket.unidadeId, unidadeNome: ticket.unidade.nome,
+                sectorId: ticket.sectorId, sectorNome: ticket.sector.nome,
+                problemTypeId: ticket.problemTypeId, problemTypeNome: ticket.problemType?.nome ?? null,
+              },
+              para: {
+                unidadeId, unidadeNome: unidade.nome,
+                sectorId, sectorNome: sector.nome,
+                problemTypeId, problemTypeNome: problemType.nome,
+              },
+              transferidoPor: user.nome,
+              ...(ticket.tecnico ? { tecnicoAnterior: ticket.tecnico.nome } : {}),
+              ...(observacao ? { observacao } : {}),
+            },
+            authorId: user.id,
+          },
+        });
+        // O TMA reconstrói os intervalos destas linhas: sem ela, a pendência seguiria contando.
+        if (statusAnterior !== 'ABERTO') {
+          await tx.ticketHistory.create({
+            data: {
+              ticketId: id,
+              type: 'MUDANCA_STATUS',
+              content: { from: statusAnterior, to: 'ABERTO' },
+              authorId: user.id,
+            },
+          });
+        }
+        return true;
+      });
+      if (!transferido) {
+        return reply.status(409).send({ error: 'O chamado foi alterado por outra pessoa. Atualize a página e tente de novo.' });
+      }
+
+      await NotificationService.notifyTransferencia(id, {
+        autorId: user.id,
+        tecnicoAnteriorId: ticket.tecnicoId,
+        origem: `${ticket.sector.nome} (${ticket.unidade.nome})`,
+        destino: `${sector.nome} (${unidade.nome})`,
+      }).catch((err) => fastify.log.error(err));
+
+      return reply.send({
+        id,
+        numero: ticket.numero.toString(),
+        status: 'ABERTO',
+        /** Falso quando quem transferiu deixou de ver o chamado: a tela volta à lista (D9). */
+        visivel: canViewTicket(user, { solicitanteId: ticket.solicitanteId, unidadeId, sectorId }),
+        message: `Chamado #${ticket.numero} transferido para ${sector.nome} — ${unidade.nome}.`,
+      });
+    }
+  );
+
   // 8. Transição Geral de Status (Máquina de Estados)
   fastify.patch<{ Params: { id: string } }>(
     '/api/tickets/:id/status',
@@ -1119,12 +1294,12 @@ export async function ticketRoutes(fastify: FastifyInstance) {
         });
       }
 
-      // A grafia canônica que importa é a da Unidade onde fica a sala — a do chamado,
-      // não a de quem corrige (design D4).
+      // A grafia canônica que importa é a da Unidade onde fica a sala, não a de quem corrige
+      // (design D4) nem, num chamado transferido, a de quem o atende (MEL-04).
       const localAnterior = ticket.local;
       let localResolvido: Awaited<ReturnType<typeof resolverLocalDoChamado>>;
       try {
-        localResolvido = await resolverLocalDoChamado(parseResult.data, ticket.unidadeId);
+        localResolvido = await resolverLocalDoChamado(parseResult.data, unidadeDoLocal(ticket));
       } catch (err) {
         if (err instanceof LocalErro) return reply.status(400).send({ error: err.message });
         throw err;

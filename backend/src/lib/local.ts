@@ -26,6 +26,14 @@ export function normalizeLocal(valor: string): string {
   return valor.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * Unidade onde fica o ambiente do chamado. Uma transferência (MEL-04) troca quem atende, não o
+ * lugar do problema: é contra esta Unidade, e não a do chamado, que o local é resolvido.
+ */
+export function unidadeDoLocal(ticket: { unidadeId: number; localUnidadeId: number | null }): number {
+  return ticket.localUnidadeId ?? ticket.unidadeId;
+}
+
 /** Cliente Prisma ou transação em curso. */
 type Db = Pick<Prisma.TransactionClient, '$queryRaw' | '$executeRaw' | 'local'>;
 
@@ -45,7 +53,7 @@ export async function buscarLocalPorNome(nome: string, unidadeId: number, db: Db
 }
 
 /**
- * Resolve o local de um chamado contra o cadastro da Unidade **do chamado** (E4, D2). É a fonte
+ * Resolve o local de um chamado contra o cadastro da Unidade **do local** (E4, D2; `unidadeDoLocal()`). É a fonte
  * única da regra: as duas formas de abertura e a correção passam por aqui.
  *
  * - `localId`: tem de ser um local ativo dessa Unidade; o texto é o nome do cadastro.
@@ -84,7 +92,7 @@ export async function vincularChamadosOutro(
 ): Promise<number> {
   return db.$executeRaw`
     UPDATE "Ticket" SET "localId" = ${local.id}
-    WHERE "unidadeId" = ${local.unidadeId} AND "localId" IS NULL AND lower("local") = lower(${local.nome})`;
+    WHERE COALESCE("localUnidadeId", "unidadeId") = ${local.unidadeId} AND "localId" IS NULL AND lower("local") = lower(${local.nome})`;
 }
 
 /**

@@ -35,6 +35,8 @@ Em **Relatórios** (Gestor, Diretor, Administrador), escolha um período — pre
 
 O Administrador pode filtrar por Unidade e por Tipo de Ocorrência. O Diretor vê sempre a própria Unidade e pode, opcionalmente, estreitar os números a um Tipo de Ocorrência — o filtro nunca mostra dados de outra Unidade. O Gestor vê sempre a própria Unidade restrita ao seu Tipo de Ocorrência, por isso o seletor de Tipo de Ocorrência não aparece para ele.
 
+Um chamado **transferido** conta inteiro para a Unidade e o Tipo de Ocorrência em que está agora, inclusive o tempo anterior à transferência: ele sai dos números da origem.
+
 ## Exportação em PDF
 
 O botão **Gerar PDF** monta um documento com os filtros aplicados na tela (período, Unidade e Tipo de Ocorrência). Enquanto o documento é gerado, o botão mostra "Gerando PDF..." e fica desabilitado; ao final, o download começa automaticamente, com o arquivo `relatorio_solutos_isetes.pdf`.

@@ -195,6 +195,17 @@ pessoa da origem; a tela deve avisar isso antes de confirmar. O histórico
 `REATRIBUICAO` passa a registrar de/para unidade e setor. Os testes de isolamento precisam cobrir
 esse caso.
 
+> **Como ficou na E5 (22/12/2026).** Pontos que as decisões do cliente não cobriam:
+>
+> - O Técnico transfere o chamado que atende e os que estão na fila (Aberto/Reaberto), sem precisar
+>   assumi-los; não transfere o que um colega atende. Resolvidos e Fechados não são transferidos.
+> - A observação ao transferir é opcional.
+> - O **local** continua sendo o da Unidade de origem, e a tela informa isso. Sem essa indicação, a
+>   equipe de destino leria "Recepção" como a dela.
+> - A tela avisa quando o destino não tem Técnico nem Gestor ativo, sem impedir a transferência.
+> - Nos relatórios, o chamado conta inteiro para onde está, inclusive o tempo anterior.
+> - A equipe de destino é avisada só dentro do sistema; e-mail e WhatsApp ficam para a E7.
+
 ### MEL-06: abertura de chamado por todos os perfis
 
 O backend **já aceita**: `POST /api/tickets` não tem gate de papel. O bloqueio é só no frontend
@@ -371,11 +382,11 @@ Respostas ao `questionario-decisoes-cliente.md` e à `proposta-logomarca.md`.
 
 | Situação | Etapas | Dias estimados |
 |---|---|---|
-| ✅ Concluídas e em produção | E0, E8, E1, E2, E3 | 13 |
-| 🔄 Implementada, aguardando merge | E4 | 5 |
-| ⏳ A implementar | E5, E6, E7, MEL-13 (aplicação) | 14,5 + arte |
+| ✅ Concluídas (em `main`) | E0, E8, E1, E2, E3, E4 | 18 |
+| 🔄 Implementada, aguardando merge | E5 | 3,5 |
+| ⏳ A implementar | E6, E7, MEL-13 (aplicação) | 11 + arte |
 
-Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução). O E8 foi
+Ordem de entrega até aqui: E0 (hotfix) → E8 (marca) → E1 (abertura e urgência) → E2 (anexos) → E3 (hora real da resolução) → E4 (cadastros) → E5 (transferência). O E8 foi
 antecipado, como previsto nas notas abaixo, para a identidade SOLUTOS — ISETES já aparecer na
 homologação das etapas seguintes.
 
@@ -388,8 +399,8 @@ E0 Hotfix   ███                                              BUG-01 (sess�
 E1 Abertura   ████████                                       MEL-01, MEL-06  [concluída]
 E2 Anexos           ███████                                  MEL-02, MEL-05  [concluída]
 E3 Resolução             ███                                 MEL-03  [concluída]
-E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09  [aguardando merge]
-E5 Transfer.                       ██████                    MEL-04
+E4 Cadastros                ██████                           MEL-07, MEL-08, MEL-09  [concluída]
+E5 Transfer.                       ██████                    MEL-04  [aguardando merge]
 E6 Relatórios                            ████████            MEL-10, MEL-11
 E7 Notific.                                      ████████    MEL-12 (e-mail + WhatsApp)
 E8 Marca     █                                              SOLUTOS — ISETES (logo provisória: símbolo)  [concluída]
@@ -403,9 +414,9 @@ Homologação     ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   ▒▒▒   �
 | E1 | `abertura-urgencia-triagem-e-todos-perfis` | MEL-01, MEL-06 | 3,5 | — | ✅ Concluída: PR #29, arquivada em 21/12/2026 |
 | E2 | `anexos-multiplos-e-comprovacao` | MEL-02, MEL-05 | 4,5 | — | ✅ Concluída: PR #30, arquivada em 21/12/2026 |
 | E3 | `resolucao-data-hora-real` | MEL-03 | 1,5 | — | ✅ Concluída: PR #31, arquivada em 21/12/2026 |
-| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | 🔄 Implementada: PR #32 aguardando merge, arquivada em 22/12/2026 |
-| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | ⏳ A implementar (dependência E1 atendida) |
-| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ A implementar |
+| E4 | `cadastros-cargo-locais-busca-usuarios` | MEL-07, MEL-08, MEL-09 | 5 | — | ✅ Concluída: PR #32, arquivada em 22/12/2026 |
+| E5 | `transferencia-entre-setores-unidades` | MEL-04 | 3,5 | E1 | 🔄 Implementada: PR #33 aguardando merge, arquivada em 22/12/2026 |
+| E6 | `relatorios-causa-raiz-e-timbrado` | MEL-10, MEL-11 | 6 | E4 (timbrado: plano B disponível) | ⏳ Próxima (dependência E4 atendida) |
 | E7 | `notificacoes-externas-whatsapp` | MEL-12 | 4,5 | instância Z-API + número dedicado | ⏳ A implementar (aguarda credenciais Z-API) |
 | E8 | `marca-solutos-isetes` | N1 (identidade) | 0,5 | — | ✅ Concluída: em produção, arquivada em 21/12/2026 |
 | — | `logomarca-solutos` (aplicação) | MEL-13 | 0,5 + arte | arte aprovada pela T.I. | ⏳ Aguarda arte |

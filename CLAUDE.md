@@ -125,6 +125,8 @@ ABERTO → EM_ANDAMENTO → RESOLVIDO → FECHADO
 
 Every transition writes a `TicketHistory` row (`HistoryType`: ABERTURA, MENSAGEM, MUDANCA_STATUS, ATRIBUICAO, REATRIBUICAO, FECHAMENTO, REABERTURA, EDICAO) with a JSON `content` payload. `EDICAO` is the odd one out — it records a field edit outside the state machine (`{ campo, de, para, editadoPor }`), and is deliberately generic so a future editable field needs no new enum value. Today `PATCH /:id/local`, `PATCH /:id/urgencia` and the attachment routes (`campo: 'anexos'`) write it.
 
+**Transfer (MEL-04).** `PATCH /:id/transfer` `{ unidadeId, sectorId, problemTypeId, observacao? }` moves a ticket to any active Sector of any Unidade by **changing its `unidadeId`/`sectorId`** — origin loses it and destination gains it through the ordinary scoping, with no RBAC exception. It lands `ABERTO`, no técnico, no `pendenciaMotivo`, title recomposed. This return to `ABERTO` is deliberately **not** in `ALLOWED_TRANSITIONS` (it would open it to `/status` too): the allowed starting statuses are `STATUS_TRANSFERIVEIS` in `shared` (422 for RESOLVIDO/FECHADO). `podeTransferir()` in `rbac.ts`: Gestor/Diretor/Admin in scope; Técnico only if assigned or while the ticket is in the queue (`STATUS_NA_FILA`). The write is conditional on the state read (409 if it changed). History: `REATRIBUICAO` with `{ transferencia: true, de, para, ... }` (ids **and** names), plus `MUDANCA_STATUS` to `ABERTO`, which the TMA needs to close a pending interval. `GET /:id/transfer-destinos` lists Unidade×Sector pairs with active staff, ids only, for a warning in the modal. `backend/src/test-transferencia.ts` is the smoke script.
+
 ### Ticket Urgency ("A classificar")
 
 `Ticket.urgencia` is **nullable**: null means "A classificar" (not yet triaged). The Solicitante never chooses urgency — the backend ignores the field for that role; other roles may send it optionally at creation. `PATCH /api/tickets/:id/urgencia` classifies/corrects it: allowed for the **assigned** Técnico and for Gestor/Diretor/Admin within scope, closed at `FECHADO` (422), 404/403 split as in `serviceAccessError`, no-op (no history) when the value is unchanged, otherwise an `EDICAO` row `{ campo: 'urgencia', de, para, editadoPor }`. Labels and badge classes for display are single-sourced in `shared` (`URGENCIA_LABELS`, `urgenciaLabel()`, `urgenciaBadgeClass()`); the listing filter accepts the sentinel `A_CLASSIFICAR` (`URGENCIA_A_CLASSIFICAR`), which the backend maps to `urgencia: null`. Reports render null as "A classificar". `backend/src/test-autoria-urgencia.ts` is the smoke script for this and the authorship rules.
@@ -141,6 +143,8 @@ case-insensitively is linked to it with the registry's spelling; otherwise `loca
 ("não cadastrado" in the UI). `buildTicketTitulo()` composes the title, preserving the problem
 type whole and truncating the local when it overflows. Never duplicate either rule.
 
+**A transferred ticket's local stays where it is.** `Ticket.localUnidadeId` holds the Unidade of the physical place when it differs from the ticket's (null = same). Always resolve through `unidadeDoLocal()` — correction, "Outros" listing and linking use it (`COALESCE("localUnidadeId","unidadeId")` in SQL), never the ticket's `unidadeId` alone.
+
 **Registry of Locais (MEL-08).** Model `Local` (per Unidade, `ativo` for soft-disable, never
 deleted), routes in `routes/locais.ts`, page `pages/locais/`. Admin manages any Unidade
 (`unidadeId`), Diretor/Gestor their whole own Unidade (not sector-scoped); another Unidade's local
@@ -155,7 +159,7 @@ which is an `ILIKE` and treats `%`/`_` as wildcards. `SeletorLocal.tsx` is the p
 the creation form and in the correction. `backend/src/test-locais.ts` is the smoke script.
 
 `PATCH /api/tickets/:id/local` corrects the local of an open ticket and **recomposes the
-title** through the same functions. It resolves against the **ticket's** Unidade, not the
+title** through the same functions. It resolves against the Unidade of the **local** (the ticket's, unless transferred), not the
 editor's, so an Admin fixing another Unidade's ticket picks from that Unidade's registry. Who may correct: the owning Solicitante,
 the **assigned** Técnico, and Gestor/Diretor/Admin within scope; the window closes at
 `FECHADO`. The route deliberately splits its refusals — **404** out of scope (repo
@@ -194,7 +198,7 @@ Any number of attachments per ticket, one row each in `TicketAttachment` (`orige
 
 ### Notifications (in-app + email)
 
-`backend/src/services/notification.ts` writes an in-app `Notification` row and fires an email through `backend/src/services/email.ts` for each event: `ASSUMIDO`, `AGUARDANDO`, `RESOLVIDO`, `FECHADO_ADMIN`, `REABERTO`, `MENSAGEM_AGUARDANDO`, `REATRIBUICAO`, plus a notice to the newly assigned `TECNICO`.
+`backend/src/services/notification.ts` writes an in-app `Notification` row and fires an email through `backend/src/services/email.ts` for each event: `ASSUMIDO`, `AGUARDANDO`, `RESOLVIDO`, `FECHADO_ADMIN`, `REABERTO`, `MENSAGEM_AGUARDANDO`, `REATRIBUICAO`, plus a notice to the newly assigned `TECNICO`; and `TRANSFERENCIA` (requester and previous Técnico in-app + email, destination team in-app only).
 
 Both layers are **fail-soft by design** — errors are caught and logged, never propagated to the ticket operation. `EmailService.send` races SendGrid against a 3-second timeout and returns `false` on failure. When `SENDGRID_API_KEY` is unset the service runs in mock mode and logs the message instead of sending.
 
@@ -213,7 +217,7 @@ Each resource domain has its own route module under `backend/src/routes/`, all r
 | Module | Endpoints | Role gate |
 | --- | --- | --- |
 | `auth.ts` | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password` | public / authenticated |
-| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `POST /api/tickets/:id/anexos`, `DELETE /api/tickets/:id/anexos/:anexoId`, `PATCH /api/tickets/:id/{assign,reassign,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
+| `tickets.ts` | `POST|GET /api/tickets`, `GET /api/tickets/niveis-urgencia`, `GET /api/tickets/:id`, `GET /api/tickets/:id/history`, `GET /api/tickets/:id/reassign-candidates`, `GET /api/tickets/:id/transfer-destinos`, `POST /api/tickets/:id/anexos`, `DELETE /api/tickets/:id/anexos/:anexoId`, `PATCH /api/tickets/:id/{assign,reassign,transfer,status,close,admin-close,reopen,local,urgencia}`, `POST /api/tickets/:id/messages` | per-endpoint (see workflow above) |
 | `locais.ts` | `GET|POST /api/locais`, `GET /api/locais/outros`, `PUT /api/locais/:id` | authenticated (active locals); Admin, Diretor, Gestor (management) |
 | `usuarios.ts` | `GET|POST /api/usuarios`, `GET /api/usuarios/cargos`, `PUT|DELETE /api/usuarios/:id`, `PATCH /api/usuarios/:id/{deactivate,activate}` | Admin, Diretor, Gestor |
 | `unidades.ts` | `GET|POST /api/unidades`, `PUT|DELETE /api/unidades/:id` | Admin (writes) |
@@ -273,7 +277,7 @@ The email variables are wired through the `_EMAIL_FROM` and `_FRONTEND_URL` subs
 
 ## OpenSpec (Spec-Driven Development)
 
-This project uses **OpenSpec** for planning and tracking changes. The configuration is in `openspec/config.yaml`. Base specs live in `openspec/specs/` (auth, rbac, unit-management, user-management, sector-management, ticket-creation, ticket-query, ticket-workflow, ticket-assignment, ticket-management, ticket-attachments, ticket-messaging, satisfaction, dashboard, reports-metrics, reports-pdf, location-management, in-app-notifications, email-notifications, core-ui, deploy-gcp, deploy-guide-powershell, project-readme). Completed changes are archived under `openspec/changes/archive/`.
+This project uses **OpenSpec** for planning and tracking changes. The configuration is in `openspec/config.yaml`. Base specs live in `openspec/specs/` (auth, rbac, unit-management, user-management, sector-management, ticket-creation, ticket-query, ticket-workflow, ticket-assignment, ticket-management, ticket-attachments, ticket-messaging, satisfaction, dashboard, ticket-transfer, reports-metrics, reports-pdf, location-management, in-app-notifications, email-notifications, core-ui, deploy-gcp, deploy-guide-powershell, project-readme). Completed changes are archived under `openspec/changes/archive/`.
 
 OpenSpec CLI commands are available via `.claude/commands/opsx/` (slash commands) and `.claude/skills/openspec-*`. Key workflow:
 - `opsx:new` — create a new change proposal

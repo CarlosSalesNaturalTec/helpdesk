@@ -64,4 +64,22 @@ Quando outra pessoa (o Solicitante ou a gestão) corrige o local de um chamado s
 
 Um Gestor, Diretor ou Administrador pode reatribuir um chamado para outro Técnico (ou Gestor) da mesma Unidade e do mesmo Tipo de Ocorrência — você será notificado se um chamado for atribuído a você por reatribuição, ou se um chamado seu for movido para outro colega.
 
+## Transferir para outra área ou Unidade
+
+O chamado chegou à equipe errada, ou precisa ser atendido por outra Unidade? Use **🔀 Transferir Chamado**, na tela do chamado. Escolha a Unidade, o **Tipo de Ocorrência** e o **Tipo de Problema** de destino e, se quiser, deixe uma observação para quem vai receber — quem abriu o chamado também a lê.
+
+Você pode transferir:
+
+- o chamado que está **com você**, Em Andamento ou Pendente;
+- qualquer chamado **Aberto** ou **Reaberto** da sua fila, sem precisar assumi-lo antes.
+
+O chamado que um colega atende só é transferido por ele ou pela gestão, e chamados **Resolvidos** ou **Fechados** não são transferidos.
+
+!!! warning "Depois de transferir, você deixa de ver o chamado"
+    Ele passa a pertencer à equipe de destino, em **Aberto** e sem técnico, e sai da sua fila. Só quem o abriu continua acompanhando. Se foi engano, peça à equipe de destino que o transfira de volta.
+
+Se a tela avisar que nenhum Técnico ou Gestor atende a combinação escolhida, confira o destino: a transferência é possível, mas só o Diretor de lá e o Administrador verão o chamado.
+
+**Recebeu um chamado de outra Unidade?** O campo **Local** mostra **Fica em:** com a Unidade onde está o ambiente. "Recepção" ali é a recepção daquela Unidade, não a da sua. Para corrigir o local de um chamado assim, use **Outro** e descreva o lugar.
+
 Veja o fluxo completo de estados em [Ciclo de vida do chamado](../funcionalidades/ciclo-de-vida.md).

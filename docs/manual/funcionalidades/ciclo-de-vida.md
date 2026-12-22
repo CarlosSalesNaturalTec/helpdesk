@@ -34,6 +34,12 @@ A volta de **Pendente** para **Em Andamento** depende de uma ação explícita d
 - **Resolvido → Fechado** — por quem abriu o chamado (o Solicitante ou o membro da equipe que o abriu), informando uma nota de satisfação de 1 a 5; ou administrativamente por Gestor, Diretor ou Administrador, sem exigir avaliação, desde que não sejam o autor do chamado.
 - **Fechado → Reaberto** — por quem abriu o chamado ou pela equipe do escopo, informando um motivo com pelo menos 10 caracteres; notifica o(s) Técnico(s) responsável(is) ou, se não houver, todos os Técnicos da Unidade.
 
+## Transferência
+
+**Aberto**, **Reaberto**, **Em Andamento** e **Pendente** podem ser transferidos para outro Tipo de Ocorrência ou outra Unidade. A transferência é a única ação que leva um chamado de volta a **Aberto**: ele entra na fila do destino, sem técnico e sem Razão da Pendência. O tempo em Pendente para de ser descontado do Tempo Médio de Atendimento nesse momento. Transferem o Técnico (os chamados que atende e os da fila), o Gestor, o Diretor e o Administrador; veja [Gestor e Diretor](../perfis/gestor-diretor.md#transferencia-para-outra-area-ou-unidade).
+
+## Histórico
+
 Toda transição fica registrada no histórico do chamado, visível na tela de detalhes, junto com as mensagens trocadas entre Solicitante e Técnico.
 
 ## Urgência

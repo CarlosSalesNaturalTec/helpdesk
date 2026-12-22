@@ -287,3 +287,32 @@ export const updateTicketLocalSchema = z.object(localInformadoShape).superRefine
 export const classificarUrgenciaSchema = z.object({
   urgencia: NivelUrgenciaEnum,
 });
+
+/**
+ * Status de que um chamado pode ser transferido (MEL-04). `RESOLVIDO` espera a avaliação de
+ * quem abriu e `FECHADO` é registro histórico. Fica fora de `ALLOWED_TRANSITIONS` de propósito:
+ * a volta a `ABERTO` só existe pela rota de transferência.
+ */
+export const STATUS_TRANSFERIVEIS: readonly z.infer<typeof TicketStatusEnum>[] = [
+  'ABERTO',
+  'REABERTO',
+  'EM_ANDAMENTO',
+  'AGUARDANDO',
+];
+
+/** Status em que o chamado está na fila: qualquer Técnico do escopo pode assumi-lo ou transferi-lo. */
+export const STATUS_NA_FILA: readonly z.infer<typeof TicketStatusEnum>[] = ['ABERTO', 'REABERTO'];
+
+export const MAX_TRANSFERENCIA_OBSERVACAO_LENGTH = 500;
+
+/** Transferência para a fila de outro Tipo de Ocorrência e/ou outra Unidade (MEL-04). */
+export const transferTicketSchema = z.object({
+  unidadeId: z.number().int().positive('Unidade inválida'),
+  sectorId: z.number().int().positive('Tipo de ocorrência inválido'),
+  problemTypeId: z.number().int().positive('Tipo de problema inválido'),
+  observacao: z
+    .string()
+    .trim()
+    .max(MAX_TRANSFERENCIA_OBSERVACAO_LENGTH, `A observação deve ter no máximo ${MAX_TRANSFERENCIA_OBSERVACAO_LENGTH} caracteres`)
+    .optional(),
+});
